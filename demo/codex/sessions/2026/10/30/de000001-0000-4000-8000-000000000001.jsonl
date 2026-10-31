@@ -1,0 +1,3 @@
+{"timestamp":"2026-10-30T07:30:16.339Z","type":"session_meta","payload":{"id":"de000001-0000-4000-8000-000000000001","cwd":"C:/Code/van-phong-ai","timestamp":"2026-10-30T07:30:16.339Z"}}
+{"timestamp":"2026-10-30T07:30:16.339Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"DỮ LIỆU MẪU: đang điều phối bản chạy thử; chưa có AI thật kết nối."}]}}
+{"timestamp":"2026-10-30T07:30:16.339Z","type":"event_msg","payload":{"type":"task_complete"}}

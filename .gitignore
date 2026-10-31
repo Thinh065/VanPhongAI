@@ -8,3 +8,11 @@ node_modules/
 
 # sổ điều phối của từng đội (việc, hòm thư, lượt DEV…) — dữ liệu riêng, không đưa lên GitHub
 data/
+
+# khóa cục bộ của router model (9Router) — KHÔNG đưa lên GitHub
+secrets/
+
+# dữ liệu riêng của máy: vùng làm việc từng dự án, bằng chứng/fixture kiểm thử, cache skill
+workspaces/
+work/
+.taste-skill/

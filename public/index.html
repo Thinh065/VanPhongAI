@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Văn phòng AI</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--gold:#ecc970;--ok:#7ccf9b;--warn:#ecc970;--bad:#e8a39b;--mute:#a6a6a6;--mute2:#6b6b6b}
 *{box-sizing:border-box}
@@ -71,7 +69,7 @@ body.zoomed .bar{top:auto;bottom:14px;left:auto;right:14px;z-index:30}
 .card .m{color:var(--mute2);font-size:11.5px}
 @media (max-width: 760px){ .zbtn{padding:8px 9px!important;font-size:11px!important} .k{display:none} .ttl small{display:none} .clock{font-size:16px} .btn{padding:9px 11px;font-size:12px} .links a:first-child{display:none} }
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="world"><div id="css3d"></div><div id="gl"></div><div id="lbl"></div></div>
@@ -612,5 +610,6 @@ es.onerror = () => { $("live").className = "live off"; };
 setInterval(async () => { if (Date.now() - lastMsgAt < 3000) return; try { const r = await fetch("state", { cache: "no-store" }); if (r.ok) { $("live").className = "live"; apply(await r.json()); } } catch { $("live").className = "live off"; } }, 1000);
 </script>
 <script src="chat-ui.js"></script>
+<script src="/workspace-ui.js" defer></script>
 </body>
 </html>

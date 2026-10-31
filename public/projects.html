@@ -1,0 +1,14 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chọn dự án · Văn phòng AI</title><link rel="stylesheet" href="/projects.css"><script src="/projects.js" defer></script></head><body>
+<header><a class="wordmark" href="/projects.html">Văn phòng AI</a><span>Không gian làm việc trên máy này</span></header>
+<main>
+<div class="title"><div><h1>Chọn dự án</h1><p>Vào một dự án, theo dõi các phiên của dự án đó rồi chuyển khi bạn muốn.</p></div><a id="return" href="/" hidden>Về văn phòng</a></div>
+<section class="active" aria-labelledby="active-heading"><div><span class="eyebrow">Đang chọn</span><h2 id="active-heading">Đang kiểm tra…</h2><p id="active-path"></p><p id="since"></p></div><button id="leave" hidden>Rời dự án</button><div id="source-notes" class="notes" hidden></div></section>
+<p id="feedback" role="status" aria-live="polite"></p>
+<div class="columns">
+<section aria-labelledby="folder-heading"><h2 id="folder-heading">Vào folder dự án</h2><form id="project-form"><label for="project-path">Đường dẫn folder</label><div class="form-row"><input id="project-path" required autocomplete="off" spellcheck="false" placeholder="C:\Code\du-an-cua-ban"><button type="submit" class="primary">Vào dự án</button></div><p class="help">Khi bấm Vào dự án, bạn cho phép đọc nhật ký AI thuộc folder này. Không sửa file hoặc bật/tắt agent trong dự án.</p></form><button id="browse">Duyệt folder trên máy</button><div id="folder-browser" hidden><div class="browser-head"><strong id="browser-path"></strong><button id="parent">Lên một cấp</button></div><div id="folders"></div></div>
+<div class="recent"><h2>Dự án gần đây</h2><div id="recent-list"><p class="empty">Chưa có dự án thật nào được chọn.</p></div></div></section>
+<section aria-labelledby="history-heading"><h2 id="history-heading">Lịch sử vào / rời</h2><p class="help">Thời gian bạn chọn dự án trong văn phòng, không phải thời gian AI thực thi.</p><ol id="history"><li class="empty">Chưa có lượt chuyển dự án.</li></ol></section>
+</div>
+<footer><div><strong>Muốn thử trước?</strong><p>Bản mẫu có ba phiên giả lập và hòm thư thử, không đọc lịch sử cá nhân.</p></div><button id="demo">Vào bản mẫu</button></footer>
+<p class="footnote">Mỗi dự án giữ sổ công việc và hòm thư riêng. Rời dự án dừng theo dõi; các phiên AI vẫn tiếp tục chạy.</p>
+</main></body></html>

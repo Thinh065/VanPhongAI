@@ -1,0 +1,21 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let current=null,working=false,browsing='C:\\Code';
+const clock=t=>new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Tomsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function feedback(text,error=false){$('feedback').textContent=text;$('feedback').className=error?'error':'';}
+async function api(url,body){const r=await fetch(url,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'Không thực hiện được.');return data;}
+function setBusy(b){working=b;for(const button of document.querySelectorAll('button'))button.disabled=b;}
+async function activate(input){setBusy(true);feedback('Đang chuyển dự án…');try{await api('/workspace/activate',input);location.href='/';}catch(e){feedback(e.message,true);await refresh();}finally{setBusy(false);}}
+async function refresh(){
+ try{current=await api('/workspace/status');const a=current.active;
+ $('active-heading').textContent=a?a.name:'Chưa vào dự án nào';$('active-path').textContent=a?(a.mode==='demo'?'Dữ liệu giả lập · không đọc lịch sử thật':a.path):'Chọn folder bên dưới để bắt đầu.';$('since').textContent=a?'Vào lúc '+clock(a.enteredAt)+(a.mode==='demo'?' · Bản mẫu':''):'';$('leave').hidden=!a;$('return').hidden=!a;
+ if(current.error)feedback(current.error,true);
+ const list=$('recent-list');list.replaceChildren();for(const p of current.recent){const row=el('div',undefined,'row'),info=el('div'),button=el('button',a?.id===p.id?'Đang chọn':'Vào dự án');info.append(el('strong',p.name),el('small',p.path));button.disabled=a?.id===p.id;button.onclick=()=>activate({path:p.path});row.append(info,button);list.append(row);}if(!current.recent.length)list.append(el('p','Chưa có dự án thật nào được chọn.','empty'));
+ const history=$('history');history.replaceChildren();for(const h of current.history.slice(0,10)){const row=el('li',undefined,'visit'),label=el('strong',(h.action==='enter'?'Vào · ':'Rời · ')+h.name,h.action==='enter'?'enter':'');row.append(label,el('time',clock(h.at)));if(h.durationMs!==undefined)row.append(el('small','Đã chọn trong '+Math.max(0,Math.round(h.durationMs/60000))+' phút'));history.append(row);}if(!current.history.length)history.append(el('li','Chưa có lượt chuyển dự án.','empty'));
+ const notes=$('source-notes');notes.hidden=true;if(a&&current.ready){try{const state=await api('/state');const messages=state.sourceNotes||[];if(messages.length){notes.textContent=messages.join(' ');notes.hidden=false;}}catch{}}
+ }catch(e){feedback('Không kết nối được văn phòng: '+e.message,true);}
+}
+async function browse(p){try{const data=await api('/workspace/folders?path='+encodeURIComponent(p));browsing=data.path;$('folder-browser').hidden=false;$('browser-path').textContent=data.path;$('project-path').value=data.path;const root=$('folders');root.replaceChildren();for(const f of data.folders){const row=el('div',undefined,'row'),open=el('button',f.name,'folder-name'),choose=el('button','Chọn folder');open.onclick=()=>browse(f.path);choose.onclick=()=>{$('project-path').value=f.path;$('project-path').focus();feedback('Đã chọn '+f.name+'. Bấm Vào dự án để bắt đầu.');};row.append(open,choose);root.append(row);}if(!data.folders.length)root.append(el('p','Không có folder con. Có thể vào chính folder này.','empty'));$('parent').onclick=()=>data.parent&&browse(data.parent);$('parent').disabled=!data.parent;}catch(e){feedback('Không mở được folder. Hãy kiểm tra đường dẫn.',true);}}
+$('project-form').onsubmit=e=>{e.preventDefault();activate({path:$('project-path').value.trim()});};$('browse').onclick=()=>browse($('project-path').value.trim()||browsing);$('demo').onclick=()=>activate({mode:'demo'});$('leave').onclick=async()=>{setBusy(true);try{await api('/workspace/leave',{});feedback('Đã rời dự án. Các phiên AI vẫn chạy.');await refresh();}catch(e){feedback(e.message,true);}finally{setBusy(false);}};
+refresh();setInterval(()=>{if(!working)refresh();},5000);
