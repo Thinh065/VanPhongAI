@@ -267,3 +267,7 @@ Ví dụ cấu hình trong `config.json` của văn phòng:
 - `config.json` có hồ sơ `router-codex-sol` → `cx/gpt-6.1-sol`. Trang Giao việc chọn được giữa Codex CLI và 9Router.
 - Lượt thật đầu tiên qua router trên TAGZIN (chế độ tên mục cấp đầu) hoàn tất: `stream: false` hoạt động, định dạng OpenAI đúng, lịch sử dùng của 9Router tăng 1, file task không chứa khóa. Lưu ý: mỗi lời gọi qua đường Codex của 9Router tốn thêm khoảng 2.500 token đầu vào do prompt hệ thống của Codex.
 - Lượt đề xuất sửa mã thật qua router (Backend/README.md, yêu cầu thêm mục Ghi chú 1 dòng) hoàn tất: JSON hợp lệ, diff +3 dòng đúng yêu cầu, pending, nguồn không đổi; 8.381 token vào / 246 ra. Người dùng chọn không nối tài khoản Claude vì 9Router cảnh báo tài khoản thuê bao có thể bị hạn chế/khóa khi dùng qua router.
+
+## Sơ đồ kiến trúc
+
+Sơ đồ các thành phần, luồng giao việc cho agent và vòng đời đề xuất sửa mã (mở offline được): `docs/so-do-kien-truc.html`.

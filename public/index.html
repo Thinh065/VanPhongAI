@@ -69,6 +69,8 @@ body.zoomed .bar{top:auto;bottom:14px;left:auto;right:14px;z-index:30}
 .card .m{color:var(--mute2);font-size:12px}
 @media (max-width: 760px){ .zbtn{padding:8px 9px!important;font-size:12px!important} .k{display:none} .ttl small{display:none} .btn{padding:9px 11px;font-size:12px} }
 .pill,.btn{white-space:nowrap}
+@media (max-width: 900px){ .rl,.dl{display:none} }
+@media (max-width: 680px){ .lb .r,.mt.idle{display:none} .say{max-width:200px} .lb .n{font-size:11px;max-width:84px;overflow:hidden;text-overflow:ellipsis} .lb .b{font-size:11px;padding:1px 6px} }
 @media (max-width: 560px){ .bar{gap:8px} .bar>.pill:first-child{display:none} .live .lt{display:none} .hint{max-width:calc(100vw - 24px)} }
 </style>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
@@ -120,11 +122,11 @@ function resize() {
   const wr = $("world").getBoundingClientRect(), w = wr.width, hh = wr.height;
   gl.setSize(w, hh); lblR.setSize(w, hh); cssR.setSize(w, hh);
   camera.aspect = w / hh; camera.updateProjectionMatrix();
-  const k = 1.7 * Math.max(1, 1.7 / camera.aspect); HOME_CAM.pos.set(0, 58 * k, 158 * k); // lùi ra để thấy đủ 3 màn hình
+  const k = camera.aspect < 0.9 ? 1.45 / camera.aspect : 1.7 * Math.max(1, 1.7 / camera.aspect); HOME_CAM.pos.set(0, 58 * k, 158 * k); const hd = HOME_CAM.pos.distanceTo(HOME_CAM.target); controls.maxDistance = Math.max(340, hd * 1.15); scene.fog.near = Math.max(300, hd * 1.1); scene.fog.far = Math.max(520, hd * 2); // lùi ra để thấy đủ 3 màn hình
 }
 addEventListener("resize", resize); if (window.ResizeObserver) new ResizeObserver(resize).observe($("world")); resize();
 camera.position.copy(HOME_CAM.pos); controls.target.copy(HOME_CAM.target);
-controls.maxDistance = 340;
+controls.maxDistance = Math.max(340, HOME_CAM.pos.distanceTo(HOME_CAM.target) * 1.15);
 
 // ánh sáng thật: môi trường phản chiếu + nắng có bóng đổ
 gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;

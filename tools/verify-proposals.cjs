@@ -16,11 +16,16 @@ function review(task,extra={}){return{projectId:project.id,generation:'g',taskId
  const built=buildProposal(response,preview);assert.ok(built.files[0].diff.includes('-const value = 1;'));assert.ok(built.files[0].diff.includes('+const value = 2;'));assert.equal(built.review.decision,'pending');
  for(const change of [{path:'../outside.js',oldText:'const value = 1;',newText:'x'},{path:'main.js',oldText:'not in source',newText:'x'},{path:'main.js',oldText:'const value = 1;',newText:'password = "secret-value"'}])assert.throws(()=>buildProposal(JSON.stringify({summary:'test',changes:[change]}),preview));
  assert.throws(()=>buildProposal(JSON.stringify({summary:'test',changes:[{path:'main.js',oldText:'const value = 1;',newText:'x'},{path:'main.js',oldText:'value = 1',newText:'x'}]}),preview),/chồng lấn/);
+ for(const hidden of ['\u202E','\u2066','\u200B','\uFEFF'])assert.throws(()=>buildProposal(JSON.stringify({summary:'test',changes:[{path:'main.js',oldText:'const value = 1;',newText:'const value = 2;'+hidden}]}),preview),/ký tự ẩn/);
  assert.throws(()=>buildProposal(JSON.stringify({summary:'No net change',changes:[{path:'main.js',oldText:'a',newText:''},{path:'main.js',oldText:'b',newText:'ab'}]}),{files:[{path:'main.js',text:'ab',sha256:'fixture'}]}),/thực tế/);
  const repeated={files:[{path:'main.js',text:'x\nx\n',sha256:'fixture'}]};assert.throws(()=>buildProposal(JSON.stringify({summary:'test',changes:[{path:'main.js',oldText:'x',newText:'y'}]}),repeated),/duy nhất/);
- for(const [before,after] of [['hello\n','world\n'],['hello','hello\n'],['hello\n','hello'],['','new\n'],['old\n',''],['a\nb\nc\nd\ne\nf\ng\nh\n','a\nb\nc\nd\nCHANGED\nf\ng\nh\n']]){
+ for(const [before,after] of [['x','x\ny\n'],['a\nb\n','a'],['a\nb','a'],[' s\nr\np',' s'],['abc',''],['hello\n','world\n'],['hello','hello\n'],['hello\n','hello'],['','new\n'],['old\n',''],['a\nb\nc\nd\ne\nf\ng\nh\n','a\nb\nc\nd\nCHANGED\nf\ng\nh\n']]){
   fs.writeFileSync(path.join(scratch,'diff.txt'),before);const patch=path.join(scratch,'change.patch');fs.writeFileSync(patch,unified('diff.txt',before,after).diff);
   const checked=spawnSync('git',['apply','--check',patch],{cwd:scratch,encoding:'utf8',windowsHide:true});assert.equal(checked.status,0,checked.stderr);
+  // The exported patch must describe the exact EOF state: apply it for real and compare bytes.
+  // The repo sets text=auto, so git may write CRLF here; compare line content and the final-newline state only.
+  const applied=spawnSync('git',['-c','core.autocrlf=false','apply',patch],{cwd:scratch,encoding:'utf8',windowsHide:true});assert.equal(applied.status,0,applied.stderr);assert.equal(fs.readFileSync(path.join(scratch,'diff.txt'),'utf8').replace(/\r\n/g,'\n'),after,JSON.stringify([before,after]));
+  assert.equal(require('../lib/proposal-apply').applyUnified(before,unified('diff.txt',before,after).diff),after,'round trip '+JSON.stringify([before,after]));
  }
  let input=request();assert.throws(()=>runner.start(project,{...input,confirmFiles:false},{generation:'g'}),/xác nhận/);assert.equal(launches,0);
  let task=runner.start(project,input,{generation:'g'});assert.equal(runner.start(project,input,{generation:'g'}).id,task.id);await settle();task=runner.tasks(project).find(t=>t.id===task.id);assert.equal(task.status,'completed');assert.ok(task.proposal);assert.equal(runner.exportProposal(project,task.id,task.proposal.hash),task.proposal.files[0].diff);assert.throws(()=>runner.exportProposal(project,task.id,'wrong'),/khớp/);assert.equal(fs.readFileSync(file,'utf8'),base);

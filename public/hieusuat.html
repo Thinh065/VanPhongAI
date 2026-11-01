@@ -165,7 +165,7 @@ function kpis(d) {
   tile("Token 24 giờ", tok(t24), `Codex ${tok(T.t24.codex)} · Claude ${tok(T.t24.claude)}`, [[T.t24.codex, "var(--codex)", `<i style="background:var(--codex)"></i>Codex ${tok(T.t24.codex)}`], [T.t24.claude, "var(--claude)", `<i style="background:var(--claude)"></i>Claude ${tok(T.t24.claude)}`]]);
   tile("Token mới 24 giờ", tok(fresh24), `${t24 ? Math.round((fresh24 / t24) * 100) : 0}% tổng — phần tính đủ giá`);
   tile("Token 7 ngày", tok(t7), `đọc lại từ đệm ${T.all7 ? Math.round((T.c7 / T.all7) * 100) : 0}%`);
-  const q = d.quota;
+  const q = d.quota; if (q.usedPct != null) q.usedPct = Number.isFinite(Number(q.usedPct)) ? Math.round(Number(q.usedPct)) : null; // giá trị đọc từ nhật ký, đi vào tooltip innerHTML
   tile("Hạn mức Codex tuần này", q.usedPct != null ? q.usedPct + "%" : "–", q.resetsAt ? `đặt lại ${new Date(q.resetsAt).toLocaleString("vi-VN", { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "chưa đọc được", q.usedPct != null ? [[q.usedPct, q.usedPct > 80 ? "var(--bad)" : q.usedPct > 60 ? "var(--warn)" : "var(--ok)", `Đã dùng ${q.usedPct}% hạn mức tuần`], [100 - q.usedPct, "#1c1c1c", `Còn ${100 - q.usedPct}%`]] : null);
   const nNew = d.rows.filter((r) => r.isNew).length;
   tile("Nhân sự AI", String(d.rows.length), `${d.rows.filter((r) => r.status === "active").length} đang làm${nNew ? ` · ${nNew} người mới` : ""}`);

@@ -2,7 +2,7 @@
 // Fixture-only proof for applying an approved proposal with backup/rollback. Fake agent, no model, no real project.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn}=require('node:child_process');
-const {AgentRunner}=require('../lib/agent-runner');const {unified}=require('../lib/change-proposals');const {applyUnified}=require('../lib/proposal-apply');
+const {AgentRunner}=require('../lib/agent-runner');const {unified}=require('../lib/change-proposals');const {applyUnified,applyProposal,rollbackProposal}=require('../lib/proposal-apply');
 const ROOT=path.resolve(__dirname,'..'),scratch=fs.mkdtempSync(path.join(ROOT,'work/proposal-apply-proof-')),store=path.join(scratch,'store');
 const project={id:'c'.repeat(24),mode:'project',name:'Fixture',path:path.join(scratch,'project')},other={id:'d'.repeat(24),mode:'project',name:'Other',path:path.join(scratch,'other')};
 fs.mkdirSync(project.path,{recursive:true});fs.mkdirSync(other.path,{recursive:true});
@@ -64,6 +64,12 @@ const strayTemps=()=>fs.readdirSync(project.path).filter(n=>n.startsWith('.vp-')
  fs.writeFileSync(notes,'# Notes\r\nold line\n');task=await approved(['notes.md'],[{path:'notes.md',oldText:'old line',newText:'new line'}]);
  assert.throws(()=>apply(task),/lẫn lộn/);assert.equal(fs.readFileSync(notes,'utf8'),'# Notes\r\nold line\n');reset();
 
+ // A file the apply never wrote, edited by the user mid-apply, must not block restoring the files that were written.
+ {let t=await approved(['main.js','notes.md'],[mainChange,{path:'notes.md',oldText:'old line',newText:'new line'}]);let calls=0;const userEdit='# Notes\nold line\nedited by user\n';
+  const persist=x=>{runner.persist(x);if(++calls===1)fs.writeFileSync(notes,userEdit);};
+  assert.throws(()=>applyProposal(store,project,t,persist),/khôi phục bản gốc/);assert.equal(t.proposal.apply.status,'failed');
+  assert.deepEqual(bytes(main),mainBytes,'written file restored');assert.equal(fs.readFileSync(notes,'utf8'),userEdit,'user edit kept');
+  assert.deepEqual(t.proposal.apply.files.map(f=>f.written),[true,false]);assert.throws(()=>rollbackProposal(store,project,t,x=>runner.persist(x)),/chưa được áp dụng/);reset();}
  task=await approved(['main.js','notes.md'],[mainChange,{path:'notes.md',oldText:'old line',newText:'new line'}]);
  fs.chmodSync(notes,0o444);
  assert.throws(()=>apply(task),/khôi phục bản gốc/);

@@ -17,7 +17,7 @@ const server=http.createServer((req,res)=>{let body='';req.on('data',c=>body+=c)
  if(behavior==='parts')return reply(res,200,{choices:[{message:{content:[{type:'text',text:'Phần một [main.js:L1]'},{type:'text',text:' phần hai.'}]}}]});
  if(behavior==='fenced')return ok('```json\n'+JSON.stringify({summary:'Đổi giá trị.',changes:[{path:'main.js',oldText:'const value = 1;',newText:'const value = 2;'}]})+'\n```');
  if(behavior==='bad')return ok('Tôi nghĩ nên sửa như sau: const value = 2;');
- if(behavior==='error401')return reply(res,401,{error:{message:'invalid token',type:'auth',details:'BODY_SECRET_MARKER'}});
+ if(behavior==='error401')return reply(res,401,{error:{message:'invalid token ROUTER_BODY_ECHO_MARKER',type:'auth',details:'BODY_SECRET_MARKER'}});
  if(behavior==='hang'){hanging=res;return;}
  if(behavior==='huge'){res.writeHead(200,{'Content-Type':'application/json'});const chunk=Buffer.alloc(65536,'a');let sent=0;const push=()=>{while(sent<2_200_000){sent+=chunk.length;if(!res.write(chunk)){res.once('drain',push);return;}}res.end();};return push();}
  reply(res,500,{});});});
@@ -57,7 +57,7 @@ async function run(profile,mode,files){const input=request(profile,mode,files);l
  behavior='fenced';task=await run('router-claude','propose-changes',['main.js']);assert.equal(task.status,'completed',task.error);assert.ok(task.proposal.files[0].diff.includes('+const value = 2;'));assert.equal(task.proposal.review.decision,'pending');assert.equal(fs.readFileSync(main,'utf8'),base);
  behavior='bad';task=await run('router-claude','propose-changes',['main.js']);assert.equal(task.status,'failed');assert.equal(task.proposal,undefined);assert.match(task.error,/JSON/);
  // Router errors: status surfaced, body never stored; missing key file stops before any request; router down reported.
- behavior='error401';task=await run('router-claude','structure-only');assert.equal(task.status,'failed');assert.match(task.error,/HTTP 401/);assert.ok(!JSON.stringify(task).includes('BODY_SECRET_MARKER'));
+ behavior='error401';task=await run('router-claude','structure-only');assert.equal(task.status,'failed');assert.match(task.error,/HTTP 401/);assert.ok(!JSON.stringify(task).includes('BODY_SECRET_MARKER'));assert.ok(!JSON.stringify(task).includes('ROUTER_BODY_ECHO_MARKER'),'router error message must not be echoed');assert.match(task.error,/API key/);
  const before=hits;task=await run('router-missing-key','structure-only');assert.equal(task.status,'failed');assert.match(task.error,/file khóa/);assert.equal(hits,before);
  task=await run('router-down','structure-only');assert.equal(task.status,'failed');assert.match(task.error,/Router đã chạy chưa/);
  // Cancellation, project switch and timeout abort the HTTP call; oversized output is cut off.
