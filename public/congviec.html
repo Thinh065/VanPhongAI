@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Công việc &amp; tiến độ</title>
 <style>
-:root{--bg:#000;--panel:#070707;--panel2:#0b0b0b;--line:#1a1a1a;--line2:#242424;--text:#f2f2f2;--mute:#a6a6a6;--mute2:#6b6b6b;--gold:#ecc970;--ok:#7ccf9b;--warn:#ecc970;--bad:#e8a39b;--claude:#d9734a;--codex:#3f8fd9;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root{--bg:#000;--panel:#070707;--panel2:#0b0b0b;--line:#1a1a1a;--line2:#242424;--text:#f2f2f2;--mute:#a6a6a6;--mute2:#a3a3a3;--gold:#ecc970;--ok:#7ccf9b;--warn:#ecc970;--bad:#e8a39b;--claude:#d9734a;--codex:#3f8fd9;--mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .head{display:grid;grid-template-columns:auto auto 1fr;gap:18px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a0a0a,#050505)}
 .brand{display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:10px;background:var(--gold);color:#000;display:grid;place-items:center;font-weight:800;font-size:18px}
-.brand b{font-size:16px;display:block}.brand small{font-size:10px;color:var(--mute2);letter-spacing:.18em;text-transform:uppercase}
-.clock{display:flex;align-items:center;gap:12px;padding:0 18px;border-left:1px solid var(--line);border-right:1px solid var(--line)}.clock .t{font-size:26px;font-weight:700}
-.live{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--ok)}.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 1.4s infinite}
+.brand b{font-size:16px;display:block}.brand small{font-size:12px;color:var(--mute2);letter-spacing:.04em;text-transform:uppercase}
+.clock{display:flex;align-items:center;gap:12px;padding:0 18px;border-left:1px solid var(--line);border-right:1px solid var(--line)}.clock .t{display:none}
+.lt::before{content:"đang cập nhật"}.live.off .lt::before{content:"mất kết nối"}
+.live{font-weight:500!important;letter-spacing:0!important}
+.empty{padding:14px;border:1px dashed var(--line2);border-radius:10px;color:var(--mute);font-size:13px;line-height:1.6}
+.src{font-size:12px;color:var(--mute2);margin:10px 0 0}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--ok)}.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 1.4s infinite}
 .live.off{color:var(--bad)}.live.off i{background:var(--bad);animation:none}@keyframes pulse{50%{opacity:.25}}
-.views{justify-self:end;display:flex;gap:6px;flex-wrap:wrap}.views a{font-size:11px;color:var(--mute);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:4px 11px}.views a:hover{color:var(--text)}
 main{display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr);gap:10px;padding:10px;min-height:0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0;min-width:0}
-.panel h2{margin:0;padding:10px 14px 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:700;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+.panel h2{margin:0;padding:10px 14px 8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);font-weight:700;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
 .panel h2 em{font-style:normal;letter-spacing:0;text-transform:none;color:var(--mute2);font-weight:500}
 .body{padding:8px 14px 12px;overflow:auto;min-height:0;flex:1}
 /* việc hôm nay */
@@ -28,32 +31,32 @@ main{display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:minmax(0,1
 .task .n{font-family:var(--mono);font-weight:700;font-size:15px;color:var(--mute);text-align:center;padding-top:2px}
 .task.cur .n{color:var(--gold)}
 .task .t{font-size:13.5px;font-weight:600;line-height:1.35}
-.task .who{font-size:11px;color:var(--mute2);margin-top:3px}
-.task .why{font-size:11.5px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.task .why.warn{color:var(--warn)}
-.task .st{text-align:right;font-size:11px;font-weight:700}.task .st small{display:block;color:var(--mute2);font-weight:500;font-family:var(--mono);margin-top:2px}
+.task .who{font-size:12px;color:var(--mute2);margin-top:3px}
+.task .why{font-size:12px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.task .why.warn{color:var(--warn)}
+.task .st{text-align:right;font-size:12px;font-weight:700}.task .st small{display:block;color:var(--mute2);font-weight:500;font-family:var(--mono);margin-top:2px}
 .bar{height:6px;border-radius:3px;background:#161616;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:0 3px 3px 0}
-.paused{font-size:11.5px;color:var(--mute2);margin-top:10px;line-height:1.5}
+.paused{font-size:12px;color:var(--mute2);margin-top:10px;line-height:1.5}
 /* nhật ký quyết định */
 .dec{position:relative;padding:0 0 12px 18px;border-left:2px solid #222;margin-left:6px}
 .dec:before{content:"";position:absolute;left:-6px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--gold)}
 .dec:not(:first-child):before{background:#444}
-.dec b{font-family:var(--mono);font-size:11.5px;color:var(--gold)}.dec:not(:first-child) b{color:var(--mute)}
-.dec p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:#ddd}.dec small{display:block;font-size:11px;color:var(--mute2);margin-top:3px;line-height:1.4}
+.dec b{font-family:var(--mono);font-size:12px;color:var(--gold)}.dec:not(:first-child) b{color:var(--mute)}
+.dec p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:#ddd}.dec small{display:block;font-size:12px;color:var(--mute2);margin-top:3px;line-height:1.4}
 /* gói */
 .packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .pk{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;min-width:0}
 .pk:hover{border-color:#333}.pk.hot{border-color:rgba(236,201,112,.4)}
 .pk b{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pk .m{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mute2);margin-top:4px;font-family:var(--mono)}
-.pk .dd{font-size:11px;color:var(--mute);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
-.badge{font-size:9.5px;font-weight:800;border-radius:4px;padding:0 5px;margin-left:5px}.badge.red{background:var(--bad);color:#000}.badge.y{background:var(--warn);color:#000}
+.pk .m{display:flex;justify-content:space-between;font-size:12px;color:var(--mute2);margin-top:4px;font-family:var(--mono)}
+.pk .dd{font-size:12px;color:var(--mute);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
+.badge{font-size:12px;font-weight:800;border-radius:4px;padding:0 5px;margin-left:5px}.badge.red{background:var(--bad);color:#000}.badge.y{background:var(--warn);color:#000}
 /* cần anh + DEV */
 .ask{border-left:3px solid var(--gold);background:#0d0b06;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;line-height:1.4}
 .ask.done{border-left-color:#333;background:var(--panel2);color:var(--mute)}
-.ask .h{font-size:10.5px;color:var(--gold);font-weight:700;margin-bottom:2px}.ask.done .h{color:var(--mute2)}
+.ask .h{font-size:12px;color:var(--gold);font-weight:700;margin-bottom:2px}.ask.done .h{color:var(--mute2)}
 .devnow{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;font-size:12.5px}
-.devnow b{font-size:15px}.q{font-size:11.5px;color:var(--mute);padding:3px 0;border-bottom:1px solid #121212}.q b{font-family:var(--mono);color:var(--text);margin-right:6px}
-.sub-h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute2);font-weight:700;margin:10px 0 6px}
+.devnow b{font-size:15px}.q{font-size:12px;color:var(--mute);padding:3px 0;border-bottom:1px solid #121212}.q b{font-family:var(--mono);color:var(--text);margin-right:6px}
+.sub-h{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute2);font-weight:700;margin:10px 0 6px}
 /* chi tiết */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:30;align-items:center;justify-content:center;padding:16px}
 .modal.show{display:flex}
@@ -61,21 +64,21 @@ main{display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:minmax(0,1
 .box h3{margin:0 0 4px;display:flex;justify-content:space-between;gap:10px;font-size:17px}
 .box button{background:none;border:1px solid var(--line2);color:var(--mute);border-radius:8px;cursor:pointer;font:inherit;font-size:12px;padding:3px 10px}
 .it{display:grid;grid-template-columns:90px minmax(0,1fr) 90px;gap:10px;padding:8px 0;border-bottom:1px solid #151515;font-size:12.5px;line-height:1.45}
-.it .id{font-family:var(--mono);font-weight:700}.it .s{text-align:right;font-weight:700;font-size:11.5px}.it small{display:block;color:var(--mute2);margin-top:3px}
+.it .id{font-family:var(--mono);font-weight:700}.it .s{text-align:right;font-weight:700;font-size:12px}.it small{display:block;color:var(--mute2);margin-top:3px}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mute{color:var(--mute2)}
-@media (min-width:1101px){body{height:100vh;overflow:hidden}}</style>
+@media (min-width:1101px){body{height:100vh;overflow:hidden}}
+@media (max-width:1100px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:none} .body{overflow:visible} .panel{max-height:none}}</style>
 </head>
 <body>
 <header class="head">
-  <div class="brand"><div class="logo">V</div><div><b>Công việc &amp; tiến độ</b><small>Việc hôm nay · quyết định · gói · chờ anh</small></div></div>
-  <div class="clock"><span class="t mono" id="clock">--:--:--</span><span class="live" id="live"><i></i>TRỰC TIẾP</span></div>
-  <nav class="views"><a href="tongquan.html" target="_top">Tổng quan</a><a href="board.html" target="_top">Bảng điều hành</a><a href="noiquy.html" target="_top">Nội quy &amp; đội ngũ</a><a href="hieusuat.html" target="_top">Đánh giá nhân sự</a><a href="./" target="_top">Văn phòng 3D</a></nav>
+  <div class="brand"><div class="logo">V</div><div><b>Công việc &amp; tiến độ</b><small>Việc hôm nay · quyết định · gói · chờ bạn</small></div></div>
+  <div class="clock"><span class="t mono" id="clock">--:--:--</span><span class="live" id="live"><i></i><span class="lt"></span></span></div>
 </header>
 <main>
-  <section class="panel"><h2>Việc đang áp dụng <em id="list-meta"></em></h2><div class="body"><div id="tasks"></div><div class="paused" id="paused"></div></div></section>
+  <section class="panel"><h2>Việc đang áp dụng <em id="list-meta"></em></h2><div class="body"><div id="tasks"></div><div class="paused" id="paused"></div><p class="src">Dữ liệu này đến từ sổ điều phối của đội (<code>tools/vp.js</code>).</p></div></section>
   <section class="panel"><h2>Nhật ký quyết định <em>mới nhất trên cùng</em></h2><div class="body" id="decisions"></div></section>
   <section class="panel"><h2>Tiến độ các gói <em id="pk-meta"></em></h2><div class="body"><div class="packs" id="packs"></div></div></section>
-  <section class="panel"><h2>DEV &amp; chờ anh <em id="ask-meta"></em></h2><div class="body"><div id="devnow"></div><div class="sub-h">Cần anh</div><div id="asks"></div></div></section>
+  <section class="panel"><h2>DEV &amp; việc đang chờ bạn <em id="ask-meta"></em></h2><div class="body"><div id="devnow"></div><div class="sub-h">Việc đang chờ bạn</div><div id="asks"></div></div></section>
 </main>
 <div class="modal" id="modal"><div class="box" id="box"></div></div>
 <script src="md.js"></script>
@@ -91,7 +94,8 @@ const lstate = (L) => L.live ? "đang chạy" : L.unread ? "chưa đọc đượ
 
 function renderTasks() {
   const v = D.viec || {}, box = $("tasks"); box.textContent = "";
-  $("list-meta").textContent = v.error || (v.file ? `${v.file} · sửa ${ago(v.listAt)} trước` : "chưa có data/UU-TIEN.json — Quản lý ghi bằng vp viec them");
+  $("list-meta").textContent = v.error || (v.file ? `cập nhật ${ago(v.listAt)} trước` : "");
+  if (!(v.list || []).length) box.appendChild(h("div", "empty", v.error || "Dự án này chưa có sổ công việc. Văn phòng vẫn theo dõi các phiên Codex/Claude; muốn theo dõi tiến độ, thêm việc bằng tools/vp.js."));
   const firstOpen = (v.list || []).find((x) => { const t = D.tasks.find((y) => String(y.n) === String(x.n)); return !t || t.state !== "done"; });
   for (const x of v.list || []) {
     const t = D.tasks.find((y) => String(y.n) === String(x.n)) || null;
@@ -169,9 +173,9 @@ function showPack() {
 function renderRight() {
   const dv = D.dev, box = $("devnow"); box.textContent = "";
   const busy = dv.holder || dv.holderLabel;
-  const top = h("div", "devnow"); top.append(h("b", busy ? "warn" : "ok", busy ? "DEV đang giữ" : "DEV trống"), h("span", "", busy ? `${dv.holder ? nameOf(dv.holder) : dv.holderLabel} · ${dv.package || ""} · ${ago(dv.holderSince)}` : `đã trống ${ago(dv.idleSince)}`)); box.appendChild(top);
-  box.appendChild(h("div", "sub-h", `Hàng chờ lên DEV (${dv.queue.length})`));
-  if (!dv.queue.length) box.appendChild(h("div", "q", "Hàng chờ trống"));
+  const top = h("div", "devnow"); top.append(h("b", busy ? "warn" : "ok", busy ? "DEV đang giữ" : "Chưa có gì đang chạy ở DEV"), h("span", "", busy ? `${dv.holder ? nameOf(dv.holder) : dv.holderLabel} · ${dv.package || ""} · ${ago(dv.holderSince)}` : `rảnh ${ago(dv.idleSince)}`)); box.appendChild(top);
+  box.appendChild(h("div", "sub-h", `Đang chờ đưa lên DEV (${dv.queue.length})`));
+  if (!dv.queue.length) box.appendChild(h("div", "q", "Chưa có gói nào đang chờ đưa lên DEV."));
   for (const q of dv.queue) { const r = h("div", "q"); r.append(h("b", "", "#" + q.n), `${q.agent ? nameOf(q.agent) : q.who} — ${q.what}${q.since ? " · chờ " + ago(q.since) : ""}`); box.appendChild(r); }
   const a = $("asks"); a.textContent = "";
   const open = D.canAnh.filter((x) => x.mo), live = D.asks || [];

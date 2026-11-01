@@ -9,7 +9,9 @@ const main=path.join(project.path,'main.js'),base='const value = 1;\n';fs.writeF
 const keyFile=path.join(scratch,'router.key'),KEY='test-key-ROUTER_KEY_MARKER';fs.writeFileSync(keyFile,KEY+'\n');
 let behavior='text',hits=0,last=null,hanging=null;
 const reply=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
-const server=http.createServer((req,res)=>{let body='';req.on('data',c=>body+=c);req.on('end',()=>{hits++;last={url:req.url,headers:req.headers,body:JSON.parse(body)};res.on('error',()=>{});
+const server=http.createServer((req,res)=>{let body='';req.on('data',c=>body+=c);req.on('end',()=>{res.on('error',()=>{});
+ if(req.method==='GET')return reply(res,req.headers.authorization==='Bearer '+KEY?200:401,req.headers.authorization==='Bearer '+KEY?{data:[{id:'cx/a'},{id:'cx/b'}]}:{error:{message:'Missing API key'}});
+ hits++;last={url:req.url,headers:req.headers,body:JSON.parse(body)};
  const ok=text=>reply(res,200,{model:'claude-x-served',choices:[{message:{role:'assistant',content:text},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:5}});
  if(behavior==='text')return ok('Kết luận có căn cứ [main.js:L1-L1].');
  if(behavior==='parts')return reply(res,200,{choices:[{message:{content:[{type:'text',text:'Phần một [main.js:L1]'},{type:'text',text:' phần hai.'}]}}]});
@@ -37,6 +39,11 @@ async function run(profile,mode,files){const input=request(profile,mode,files);l
  runner=new AgentRunner(store,{profiles,timeoutMs:1500,binary:()=>{throw Object.assign(Error('Chưa tìm thấy Codex CLI đã cài trên máy.'),{status:503});}});
  const status=runner.status(project);assert.equal(status.available,false);assert.equal(status.profiles.length,6);
  assert.throws(()=>runner.start(project,request('codex-sol-high','structure-only'),{generation:'g'}),/Codex CLI/);assert.throws(()=>runner.start(project,request('nope','structure-only'),{generation:'g'}),/Hồ sơ/);assert.equal(runner.current,null);
+ // Health probe: GET /v1/models only, key from file, no model call; codex profile reports CLI availability.
+ assert.deepEqual(await runner.health('router-claude'),{profile:'router-claude',provider:'http-router',ok:true,status:200,models:2});
+ assert.equal((await runner.health('router-nokey')).ok,false);assert.match((await runner.health('router-nokey')).detail,/API key/);
+ assert.match((await runner.health('router-down')).detail,/Router đã chạy chưa/);assert.match((await runner.health('router-missing-key')).detail,/file khóa/);
+ assert.equal((await runner.health('codex-sol-high')).ok,false);assert.equal((await runner.health()).provider,'codex-cli');await assert.rejects(runner.health('nope'),/Hồ sơ/);assert.equal(hits,0,'health never calls chat completions');
  // Selected files through the router: only chosen content, bearer key from file, nothing secret persisted.
  behavior='text';let task=await run('router-claude','selected-files',['main.js']);
  assert.equal(task.status,'completed',task.error);assert.equal(task.provider,'http-router');assert.equal(task.profile,'router-claude');assert.equal(task.model,'claude-x');assert.equal(task.routerModel,'claude-x-served');assert.equal(task.effort,null);

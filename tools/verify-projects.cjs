@@ -32,7 +32,7 @@ async function stop(){if(!gateway)return;const child=gateway;gateway=null;await 
  launch();await ready();assert.equal((await api('/state')).status,409);
  assert.equal((await fetch('http://127.0.0.1:7799/workspace/status',{headers:{Origin:'https://outside.invalid'}})).status,403);
  assert.equal((await api('/workspace/activate',{path:a})).status,200);
- let state=(await api('/state')).data;assert.equal(state.agents.length,5);assert.ok(state.agents.some(x=>x.lastText==='Claude A'));assert.equal(new Set(state.agents.map(x=>x.key)).size,5);assert.ok(state.agents.some(x=>x.lastText==='Codex A separate session'));assert.ok(!state.agents.some(x=>x.name.includes(' B')||x.name.includes('sibling')||x.name.includes('mismatched')));
+ let state=(await api('/state')).data;assert.equal(state.agents.length,5);assert.ok(state.agents.some(x=>x.lastText==='Claude A'));assert.equal(new Set(state.agents.map(x=>x.key)).size,5);assert.ok(state.agents.every(x=>x.count===1&&Array.isArray(x.members)&&x.archived===false));assert.ok(state.agents.some(x=>x.lastText==='Codex A separate session'));assert.ok(!state.agents.some(x=>x.name.includes(' B')||x.name.includes('sibling')||x.name.includes('mismatched')));
  const sent=await api('/chat/send',{to:'x-aaaa0001-0000-4000-8000-000000000001',text:'PROJECT A ONLY'});assert.equal(sent.status,200);
  assert.equal((await api('/workspace/activate',{path:path.join(fixture,'not-there')})).status,400);assert.equal((await api('/workspace/status')).data.active.path,a);
  const stream=await fetch('http://127.0.0.1:7799/events');const reader=stream.body.getReader();await reader.read();

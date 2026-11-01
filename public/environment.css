@@ -10,3 +10,4 @@
 #history-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap}#history-filters label{display:flex;flex-direction:column;align-items:start;gap:6px;margin:0}#history-filters input{width:230px}.history-pages{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;margin:16px 0}.history-pages span{font-size:13px;color:var(--muted)}@media(max-width:600px){#history-filters{width:100%}#history-filters label{width:100%}#history-filters input,#history-filters select{width:100%}}
 
 #check-history details a{display:inline-flex;align-items:center;min-height:44px}
+.intro{margin:0 0 20px;background:var(--surface);border-radius:8px;padding:4px 20px}.intro summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--ink)}.intro p{margin:0 0 10px;font-size:13px}.intro[open] summary{margin-bottom:8px}

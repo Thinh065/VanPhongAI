@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Đánh giá nhân sự AI</title>
+<title>Thống kê sử dụng AI</title>
 <style>
 :root{
   --bg:#000;--panel:#070707;--panel2:#0b0b0b;--line:#1a1a1a;--line2:#242424;
-  --text:#f2f2f2;--mute:#a6a6a6;--mute2:#6b6b6b;--gold:#ecc970;
+  --text:#f2f2f2;--mute:#a6a6a6;--mute2:#a3a3a3;--gold:#ecc970;
   --ok:#7ccf9b;--warn:#ecc970;--bad:#e8a39b;--claude:#d9734a;--codex:#3f8fd9;
   --p1:#2a9d8f;--p2:#8a6fd6;--p3:#b97a22;--p4:#d95f8f; /* 4 phần điểm, đã qua bộ kiểm màu nền tối */
   --mono:"JetBrains Mono",ui-monospace,monospace;
@@ -19,33 +19,32 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietna
 .brand{display:flex;align-items:center;gap:12px}
 .logo{width:34px;height:34px;border-radius:10px;background:var(--gold);color:#000;display:grid;place-items:center;font-weight:800;font-size:18px}
 .brand b{font-size:16px;display:block}
-.brand small{font-size:10px;color:var(--mute2);letter-spacing:.18em;text-transform:uppercase}
+.brand small{font-size:12px;color:var(--mute2);letter-spacing:.04em;text-transform:uppercase}
 .clock{display:flex;align-items:center;gap:12px;padding:0 18px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.clock .t{font-size:26px;font-weight:700}
-.live{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--ok)}
+.clock .t{display:none}
+.lt::before{content:"đang cập nhật"}.live.off .lt::before{content:"mất kết nối"}
+.live{font-weight:500!important;letter-spacing:0!important}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--ok)}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 1.4s infinite}
 .live.off{color:var(--bad)}.live.off i{background:var(--bad);animation:none}
 @keyframes pulse{50%{opacity:.25}}
-.views{justify-self:end;display:flex;gap:6px;flex-wrap:wrap}
-.views a{font-size:11px;color:var(--mute);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:4px 11px}
-.views a:hover{color:var(--text);border-color:#3a3a3a}
 main{padding:14px 18px 24px;display:grid;gap:14px}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;min-width:0}
-.kpi small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute2);font-weight:700}
+.kpi small{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute2);font-weight:700}
 .kpi b{display:block;font-size:24px;margin-top:4px;white-space:nowrap}
-.kpi span{display:block;font-size:11px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi span{display:block;font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .split{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;gap:2px;background:var(--panel)}
 .split i{display:block;height:100%}
 .row2{display:grid;grid-template-columns:3fr 2fr;gap:14px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
 .ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
-.ph h2{margin:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:700}
-.legend{display:flex;gap:12px;font-size:11px;color:var(--mute);flex-wrap:wrap}
+.ph h2{margin:0;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mute);flex-wrap:wrap}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
+svg text{fill:var(--mute2);font-family:var(--mono);font-size:12px}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
-.tbl th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute2);font-weight:700;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.tbl th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute2);font-weight:700;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
 .tbl th.n,.tbl td.n{text-align:right}
 .tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .tbl tbody tr{cursor:pointer}
@@ -54,8 +53,8 @@ svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
 .who{display:flex;align-items:center;gap:9px;min-width:0}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .who b{font-size:13px;display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis}
-.who small{font-size:10.5px;color:var(--mute2);display:block}
-.new{font-size:9px;font-weight:800;letter-spacing:.1em;color:#000;background:var(--gold);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+.who small{font-size:12px;color:var(--mute2);display:block}
+.new{font-size:12px;font-weight:800;letter-spacing:.1em;color:#000;background:var(--gold);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
 .grade{display:inline-grid;place-items:center;width:30px;height:26px;border-radius:7px;font-weight:800;font-size:14px;border:1px solid}
 .g-A{color:var(--ok);border-color:rgba(124,207,155,.45);background:rgba(124,207,155,.08)}
 .g-B{color:#dcdcdc;border-color:#3a3a3a}
@@ -66,9 +65,9 @@ svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
 .sbar{display:flex;gap:2px;width:150px;height:10px;background:#141414;border-radius:3px;overflow:hidden}
 .sbar i{display:block;height:100%}
 .sbar i:last-child{border-radius:0 3px 3px 0}
-.st{font-size:11px;font-weight:700}
+.st{font-size:12px;font-weight:700}
 .st.active{color:var(--ok)}.st.idle{color:var(--mute)}.st.away,.st.offline{color:var(--mute2)}.st.blocked{color:var(--bad)}.st.waiting{color:var(--warn)}
-.foot{font-size:11.5px;color:var(--mute);line-height:1.6}
+.foot{font-size:12px;color:var(--mute);line-height:1.6}
 .hq td.n{position:relative}
 .hq .ib{display:inline-block;height:6px;border-radius:3px;margin-left:8px;vertical-align:middle;background:#3a3a3a}
 .hq .ib.bad{background:var(--bad)}.hq .ib.warn{background:var(--warn)}
@@ -85,11 +84,11 @@ svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
 .part .tr i{display:block;height:100%;border-radius:0 3px 3px 0}
 .tokgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .tokgrid div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.tokgrid small{display:block;font-size:10px;color:var(--mute2);text-transform:uppercase;letter-spacing:.08em}
+.tokgrid small{display:block;font-size:12px;color:var(--mute2);text-transform:uppercase;letter-spacing:.08em}
 .tokgrid b{font-size:15px}
-#tip{position:fixed;pointer-events:none;z-index:30;background:rgba(10,10,10,.96);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;font-size:11.5px;line-height:1.45;color:var(--text);display:none;max-width:260px;white-space:nowrap}
+#tip{position:fixed;pointer-events:none;z-index:30;background:rgba(10,10,10,.96);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.45;color:var(--text);display:none;max-width:260px;white-space:nowrap}
 #tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
-.scan{font-size:11px;color:var(--warn)}
+.scan{font-size:12px;color:var(--warn)}
 /* điện thoại: bảng thành thẻ */
 @media (max-width: 900px){
   .head{grid-template-columns:1fr auto;padding:10px 14px}.clock,.brand small{display:none}
@@ -102,7 +101,7 @@ svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
   .tbl td.hide-m{display:none}
   .tbl td.c-who{grid-column:2}.tbl td.c-grade{grid-column:3;grid-row:1}
   .tbl td.c-score{grid-column:1 / -1}
-  .tbl td.c-m{grid-column:1 / -1;font-size:11.5px;color:var(--mute)}
+  .tbl td.c-m{grid-column:1 / -1;font-size:12px;color:var(--mute)}
   .sbar{width:100%}
   .tbl.hq thead{display:table-header-group}.tbl.hq tr{display:table-row;padding:0}.tbl.hq td{display:table-cell;padding:6px 8px;border-bottom:1px solid var(--line)}
 }
@@ -110,9 +109,8 @@ svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
 </head>
 <body>
 <header class="head">
-  <div class="brand"><div class="logo">V</div><div><b>Đánh giá nhân sự AI</b><small>Hiệu suất · token · xếp loại</small></div></div>
-  <div class="clock"><span class="t mono" id="clock">--:--</span><span class="live" id="live"><i></i>TRỰC TIẾP</span></div>
-  <nav class="views"><a href="./" target="_top">Văn phòng 3D</a><a href="board.html" target="_top">Bảng điều hành</a><a href="tongquan.html" target="_top">Tổng quan</a><a href="tinnhan.html" target="_top">Tin nhắn</a></nav>
+  <div class="brand"><div class="logo">V</div><div><b>Thống kê sử dụng AI</b><small>Token · mức dùng · hạn mức</small></div></div>
+  <div class="clock"><span class="t mono" id="clock">--:--</span><span class="live" id="live"><i></i><span class="lt"></span></span></div>
 </header>
 <main>
   <section class="kpis" id="kpis"></section>
@@ -121,18 +119,18 @@ svg text{fill:var(--mute2);font-family:var(--mono);font-size:10px}
     <div class="panel"><div class="ph"><h2>Token theo ngày · 7 ngày</h2><div class="legend"><span><i style="background:var(--codex)"></i>Codex</span><span><i style="background:var(--claude)"></i>Claude</span></div></div><svg id="daily" width="100%" height="190"></svg></div>
   </section>
   <section class="panel">
-    <div class="ph"><h2>Bảng xếp loại nhân sự</h2><div class="legend"><span><i style="background:var(--p1)"></i>Kết quả /40</span><span><i style="background:var(--p2)"></i>Tin cậy /20</span><span><i style="background:var(--p3)"></i>Chăm chỉ /20</span><span><i style="background:var(--p4)"></i>Tiết kiệm /20</span></div></div>
+    <div class="ph"><h2>Mức dùng theo từng nhân sự</h2><div class="legend"><span><i style="background:var(--p1)"></i>Kết quả /40</span><span><i style="background:var(--p2)"></i>Tin cậy /20</span><span><i style="background:var(--p3)"></i>Chăm chỉ /20</span><span><i style="background:var(--p4)"></i>Tiết kiệm /20</span></div></div>
     <div style="overflow-x:auto"><table class="tbl"><thead><tr>
       <th>#</th><th>Nhân sự</th><th>Loại</th><th>Điểm</th><th class="n">Giờ làm 24h</th><th class="n">Việc xong 24h</th><th class="n">Lỗi lệnh</th><th class="n">Lượt DEV 7 ngày</th><th class="n">Tin 24h</th><th class="n">Token 24h</th><th class="n">Token mới / giờ</th><th class="n">Đệm</th><th>24 giờ</th><th>Lúc này</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
   </section>
   <section class="panel foot" id="how">
-    <b>Cách chấm (100 điểm, đo từ nhật ký thật):</b>
+    <b>Cách tính điểm tham khảo (100 điểm, đo từ nhật ký thật):</b>
     Kết quả 40: số lượt việc làm xong trong 24 giờ (Claude: câu trả lời kết thúc lượt; Codex: task_complete) mỗi lượt +4, cộng lượt DEV 7 ngày (đạt +12, chưa đạt −4).
     Tin cậy 20: tỉ lệ lệnh/công cụ chạy không lỗi trong 24 giờ (lỗi 25% trở lên = 0; chưa chạy lệnh nào tính 15). Chăm chỉ 20: số giờ có hoạt động trong 24 giờ (10 giờ trở lên = đủ).
     Tiết kiệm 20: token mới mỗi giờ làm so với mức giữa của đội cùng nền tảng (bằng hoặc thấp hơn = đủ điểm, gấp 4 lần = 0).
     Xếp loại: <b>A</b> từ 80, <b>B</b> từ 65, <b>C</b> từ 50, <b>D</b> dưới 50.
-    <br><b>Token:</b> "token mới" là phần tính đủ giá (đầu vào chưa có trong bộ nhớ đệm + đầu ra); "đệm" là phần đọc lại ngữ cảnh cũ, rẻ hơn nhiều. Claude tính cả phiên con (subagent). Điểm là số đo tham khảo, không thay đánh giá chất lượng code.
+    <br><b>Token:</b> "token mới" là phần tính đủ giá (đầu vào chưa có trong bộ nhớ đệm + đầu ra); "đệm" là phần đọc lại ngữ cảnh cũ, rẻ hơn nhiều. Claude tính cả phiên con (subagent). Điểm chỉ là số đo tham khảo về mức dùng, không thay đánh giá chất lượng code. Dữ liệu này đến từ nhật ký phiên và sổ điều phối của đội (<code>tools/vp.js</code>).
   </section>
 </main>
 <aside class="drawer" id="drawer"></aside>
@@ -168,7 +166,7 @@ function kpis(d) {
   tile("Token mới 24 giờ", tok(fresh24), `${t24 ? Math.round((fresh24 / t24) * 100) : 0}% tổng — phần tính đủ giá`);
   tile("Token 7 ngày", tok(t7), `đọc lại từ đệm ${T.all7 ? Math.round((T.c7 / T.all7) * 100) : 0}%`);
   const q = d.quota;
-  tile("Quỹ Codex tuần", q.usedPct != null ? q.usedPct + "%" : "–", q.resetsAt ? `đặt lại ${new Date(q.resetsAt).toLocaleString("vi-VN", { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "chưa đọc được", q.usedPct != null ? [[q.usedPct, q.usedPct > 80 ? "var(--bad)" : q.usedPct > 60 ? "var(--warn)" : "var(--ok)", `Đã dùng ${q.usedPct}% quỹ tuần`], [100 - q.usedPct, "#1c1c1c", `Còn ${100 - q.usedPct}%`]] : null);
+  tile("Hạn mức Codex tuần này", q.usedPct != null ? q.usedPct + "%" : "–", q.resetsAt ? `đặt lại ${new Date(q.resetsAt).toLocaleString("vi-VN", { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "chưa đọc được", q.usedPct != null ? [[q.usedPct, q.usedPct > 80 ? "var(--bad)" : q.usedPct > 60 ? "var(--warn)" : "var(--ok)", `Đã dùng ${q.usedPct}% hạn mức tuần`], [100 - q.usedPct, "#1c1c1c", `Còn ${100 - q.usedPct}%`]] : null);
   const nNew = d.rows.filter((r) => r.isNew).length;
   tile("Nhân sự AI", String(d.rows.length), `${d.rows.filter((r) => r.status === "active").length} đang làm${nNew ? ` · ${nNew} người mới` : ""}`);
   const g = (x) => d.rows.filter((r) => r.score.grade === x).length;

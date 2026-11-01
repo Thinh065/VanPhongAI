@@ -134,6 +134,10 @@ async function handle(req,res){
   return json(res,200,{preview:runner.fileInputs.preview(active,input.files,generation)});
  }
  if(url.pathname==='/runner/status' && req.method==='GET') return json(res,200,{...runner.status(active),busy:!!runner.current||!!environment.current||!!backend.current});
+ if(url.pathname==='/runner/health' && req.method==='GET') {
+  if(changing || active?.mode!=='project' || url.searchParams.get('projectId')!==active.id) throw Object.assign(Error('Dự án đang chọn đã thay đổi.'),{status:409});
+  return json(res,200,await runner.health(url.searchParams.get('profile')||undefined));
+ }
  if(url.pathname==='/runner/start' && req.method==='POST') {
   if(changing || !worker) throw Object.assign(Error('Dự án chưa sẵn sàng.'),{status:409});
   const input=await body(req);
@@ -175,6 +179,8 @@ async function handle(req,res){
  if(url.pathname.startsWith('/workspace/'))return json(res,404,{error:'Không có chức năng này.'});
  if(changing)return json(res,503,{error:'Đang chuyển dự án.'});
  if(!worker){if(req.headers.accept?.includes('text/html')||url.pathname==='/'){res.writeHead(302,{Location:'/projects.html'});return res.end();}return json(res,409,{error:lastError||'Chưa chọn dự án.'});}
+ // Trang mặc định là Bảng điều hành; văn phòng 3D vẫn ở /index.html.
+ if(url.pathname==='/'&&req.headers.accept?.includes('text/html')){res.writeHead(302,{Location:'/board.html'});return res.end();}
  const current=worker;
  const forward={...req.headers,host:'localhost:'+current.port};delete forward.origin;
  const proxy=http.request({hostname:HOST,port:current.port,path:req.url,method:req.method,headers:forward},upstream=>{res.writeHead(upstream.statusCode,upstream.headers);upstream.pipe(res);});

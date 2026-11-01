@@ -5,13 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tin nhắn</title>
 <style>
-:root{--bg:#000;--panel:#070707;--panel2:#0b0b0b;--line:#1a1a1a;--line2:#242424;--text:#f2f2f2;--mute:#a6a6a6;--mute2:#6b6b6b;--gold:#ecc970;--ok:#7ccf9b;--bad:#e8a39b;--claude:#d9734a;--codex:#3f8fd9;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root{--bg:#000;--panel:#070707;--panel2:#0b0b0b;--line:#1a1a1a;--line2:#242424;--text:#f2f2f2;--mute:#a6a6a6;--mute2:#a3a3a3;--gold:#ecc970;--ok:#7ccf9b;--bad:#e8a39b;--claude:#d9734a;--codex:#3f8fd9;--mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .head{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a0a0a,#050505)}
 .brand{display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:10px;background:var(--gold);color:#000;display:grid;place-items:center;font-weight:800;font-size:18px}
-.brand b{font-size:16px;display:block}.brand small{font-size:10px;color:var(--mute2);letter-spacing:.18em;text-transform:uppercase}
-.views{justify-self:end;display:flex;gap:6px;flex-wrap:wrap}.views a{font-size:11px;color:var(--mute);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:4px 11px}.views a:hover{color:var(--text)}
+.brand b{font-size:16px;display:block}.brand small{font-size:12px;color:var(--mute2);letter-spacing:.04em;text-transform:uppercase}
 main{padding:14px 18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:1500px;margin:0 auto}
 .filters{display:flex;gap:6px;flex-wrap:wrap}
 .filters button{font:inherit;font-size:12px;color:var(--mute);background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:5px 12px;cursor:pointer}
@@ -24,14 +23,13 @@ main{padding:14px 18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap
 .who span{color:var(--mute2);font-weight:500}
 .body{margin-top:5px;font-size:13px;color:#d8d8d8;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{color:var(--mute2);font-size:13px;line-height:1.6;padding:20px 0}
-.note{font-size:11.5px;color:var(--mute2)}
+.note{font-size:12px;color:var(--mute2)}
 @media (max-width:900px){.brand small{display:none}main{padding:12px 16px}.msg{grid-template-columns:1fr;gap:4px}}
 </style>
 </head>
 <body>
 <header class="head">
   <div class="brand"><div class="logo">V</div><div><b>Tin nhắn</b><small>Giám đốc giao việc · các phiên nhắn nhau · 24 giờ</small></div></div>
-  <nav class="views"><a href="./" target="_top">Văn phòng 3D</a><a href="board.html" target="_top">Bảng điều hành</a><a href="hieusuat.html" target="_top">Hiệu suất</a></nav>
 </header>
 <main>
   <div class="filters" id="filters"></div>
@@ -49,14 +47,17 @@ function render(s) {
   last = s;
   const A = Object.fromEntries(s.agents.map((a) => [a.key, a]));
   const people = [...new Set(s.events.flatMap((e) => [e.from, e.to]))].filter((k) => A[k]);
+  const grp = new Map(); // mỗi tên một chip, gộp các phiên trùng tên
+  for (const k of people.filter((k) => k !== "ceo")) { const n = A[k].name; if (!grp.has(n)) grp.set(n, []); grp.get(n).push(k); }
+  const keysOf = (w) => w === "all" ? null : w === "ceo" ? ["ceo"] : (grp.get(w) || [w]);
   const F = $("filters"); F.textContent = "";
-  for (const [k, lab] of [["all", "Tất cả"], ["ceo", "Việc Giám đốc giao"], ...people.filter((k) => k !== "ceo").map((k) => [k, A[k].name])]) {
+  for (const [k, lab] of [["all", "Tất cả"], ["ceo", "Việc Giám đốc giao"], ...[...grp.keys()].map((n) => [n, n])]) {
     const b = h("button", who === k ? "on" : "", lab); b.onclick = () => { who = k; sig = ""; render(last); }; F.appendChild(b);
   }
-  const evs = s.events.filter((e) => who === "all" || e.from === who || e.to === who).slice().reverse();
+  const ks = keysOf(who), evs = s.events.filter((e) => !ks || ks.includes(e.from) || ks.includes(e.to)).slice().reverse();
   const nsig = who + "|" + evs.length + "|" + (evs[0] ? evs[0].t : 0); if (nsig === sig) return; sig = nsig;
   const L = $("list"); L.textContent = "";
-  if (!evs.length) L.appendChild(h("div", "empty", "Chưa có tin nào trong 24 giờ qua."));
+  if (!evs.length) L.appendChild(h("div", "empty", "Chưa có tin nào trong 24 giờ qua. Khi bạn giao việc cho một phiên, hoặc các phiên nhắn nhau, tin sẽ hiện ở đây."));
   for (const e of evs) {
     const f = A[e.from] || { name: e.from, platform: "human" }, t = A[e.to] || { name: e.to, platform: "human" };
     const m = h("div", "msg" + (e.kind === "ceo" ? " owner" : ""));

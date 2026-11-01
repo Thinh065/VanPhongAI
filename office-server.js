@@ -93,13 +93,14 @@ function addAgent(platform, id, file, name, createdAt) {
   const key = (platform === "codex" ? "x-" : "c-") + id;
   if (byKey[key]) return byKey[key];
   const o = override(name, id), nm = clip(mask((o && o.name) || name), 40);
-  const a = blank({ key, id, platform, journal: platform + ":" + id, autoName: !(o && o.name), name: nm, aliases: [nm],
+  const a = blank({ key, id, platform, journal: platform + ":" + id, autoName: !(o && o.name), name: nm, title: mask((o && o.name) || name), aliases: [nm],
     role: (o && o.role) || (platform === "codex" ? "Kỹ sư Codex" : "Kỹ sư Claude Code"), room: roomOf((o && o.name) || name, platform, o), auto: true, createdAt: createdAt || now() });
   a.file = file;
   agents.push(a); byKey[key] = a; return a;
 }
 function setName(a, name) {
   if (!a.autoName || !name) return;
+  a.title = mask(name);
   const n = clip(mask(name), 40); if (n === a.name) return;
   a.name = n; a.aliases = [n]; a.room = roomOf(n, a.platform, override(n, a.id));
 }
@@ -226,10 +227,12 @@ function textOfContent(c) {
   if (Array.isArray(c)) return c.filter((x) => x && /^(text|output_text|input_text)$/.test(x.type)).map((x) => x.text || "").join("\n");
   return "";
 }
-const NOT_HUMAN = /^(<|# AGENTS\.md|This session is being continued|\[Request interrupted|Caveat:|Another Claude session)/;
-// Bạn gõ việc cho một phiên: Giám đốc "nói" với phiên đó.
+// "The following is the Codex agent history…" và các mục "[92] assistant: …"/"[80] tool exec call: …" là bản ghi tự động mà phiên Guardian review nhận, không phải người gõ.
+const NOT_HUMAN = /^(<|# AGENTS\.md|This session is being continued|\[Request interrupted|Caveat:|Another Claude session|The following is the Codex agent history|\[\d+\] (?:assistant|user|tool|system|developer)\b)/;
+// Bạn gõ việc cho một phiên: Giám đốc "nói" với phiên đó. Chỉ nhớ LÚC nào; nội dung không bao giờ lên dòng trạng thái.
 function ownerSays(a, t, txt) {
-  if (t > ceo.ceoLastAt) { ceo.ceoLastAt = t; ceo.ceoLastText = clip(mask(txt), 160); }
+  if (t > ceo.ceoLastAt) ceo.ceoLastAt = t;
+  a.lastUserText = clip(txt, 400);
   mark(ceo, t);
   pushEvent({ t, kind: "ceo", from: "ceo", to: a.key, title: clip(mask(txt), 110), body: clip(mask(txt), 700) });
 }
@@ -502,21 +505,91 @@ function statusOf(a, t) {
   if (a.platform === "claude") { const L = live.get(a.id); if (L) st = L.busy ? "active" : "idle"; else if (live.size && quiet > 90000) st = "away"; }
   return st;
 }
+// ---------- gộp nhân sự theo tiêu đề phiên ----------
+// Phiên cùng nền tảng + cùng tiêu đề (đã chuẩn hóa) gộp thành MỘT thẻ "Tên ×N"; phiên không tiêu đề hoặc tiêu đề mặc định ("Codex <mã>") không gộp.
+const ARCHIVE_AFTER = 6 * 3600000; // thẻ mà mọi phiên đều rảnh quá 6 giờ thì archived (trang hiện ở mục Lịch sử, không tính vào số đếm)
+const STATUS_MAX = 80;             // dòng trạng thái: tối đa 80 ký tự, một dòng
+const BUSY_TEXT = "Đang xử lý yêu cầu";
+// Mã phiên → mã thẻ. Thẻ gộp lấy mã của phiên tạo sớm nhất (ổn định khi có phiên mới), nên vẫn là mã một phiên thật: nhắn tin, hòm thư dùng được ngay.
+function groupKeys() {
+  const by = new Map();
+  for (const a of agents) {
+    if (a.ceo || projectSources.isDefaultTitle(a.title, a.platform, a.id)) continue;
+    const k = a.platform + "|" + projectSources.normTitle(a.title).slice(0, 200);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(a);
+  }
+  const m = new Map();
+  for (const list of by.values()) {
+    if (list.length < 2) continue;
+    const rep = list.reduce((p, q) => (q.createdAt < p.createdAt || (q.createdAt === p.createdAt && q.key < p.key) ? q : p));
+    for (const a of list) m.set(a.key, rep.key);
+  }
+  return m;
+}
+// Dòng trạng thái của nhân sự AI: một dòng, ≤ 80 ký tự, bỏ Markdown/JSON/xuống dòng, cắt có "…".
+function statusLine(text, fallback = "") {
+  let s = String(text || "").replace(/```[\s\S]*?(```|$)/g, " ").trim();
+  if (/^[{\[]/.test(s)) return fallback;
+  s = mask(s).replace(/[{\[][^{}\[\]]*"\s*:[^{}\[\]]*[}\]]/g, " ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[\s#>*+•-]+/, "").replace(/[*~|]/g, " ").replace(/\s+/g, " ").trim();
+  if (!s) return fallback;
+  return s.length > STATUS_MAX ? s.slice(0, STATUS_MAX - 1).trimEnd() + "…" : s;
+}
+function agentStatusText(a, status) {
+  const fallback = status === "active" ? "Đang làm việc" : "";
+  if (status === "active" && a.lastUserAt && a.lastUserAt > (a.lastTextAt || 0)) { // việc đang làm là yêu cầu của người dùng
+    const u = String(a.lastUserText || "").trim();
+    return u.length > STATUS_MAX || /\n/.test(u) ? BUSY_TEXT : statusLine(u, BUSY_TEXT);
+  }
+  return statusLine(a.lastText, fallback);
+}
+const STRENGTH = { active: 3, idle: 2, away: 1 };
+const memberOf = (r) => ({ sessionId: r.sessionId, session: r.session, status: r.status, lastActiveAt: r.lastActive || 0, host: r.host });
+const sleepy = (r, t) => r.status !== "active" && !r.flag && t - (r.lastActive || r.createdAt || t) > ARCHIVE_AFTER;
+// rows: một dòng mỗi phiên (đã tính trạng thái từng phiên); trả về danh sách thẻ, giữ thứ tự xuất hiện đầu tiên.
+function groupRows(rows, gmap, t) {
+  const slots = new Map(), out = [];
+  for (const r of rows) {
+    if (r.platform === "human") { out.push({ ...r, count: 1, members: [], archived: false }); continue; }
+    const gk = gmap.get(r.key) || r.key;
+    if (!slots.has(gk)) { const s = { gk, list: [] }; slots.set(gk, s); out.push(s); }
+    slots.get(gk).list.push(r);
+  }
+  return out.map((s) => {
+    if (!s.list) return s;
+    const sorted = s.list.slice().sort((x, y) => (y.lastActive || 0) - (x.lastActive || 0) || (y.createdAt || 0) - (x.createdAt || 0)), rep = sorted[0];
+    const archived = sorted.every((r) => sleepy(r, t));
+    if (sorted.length === 1) return { ...rep, count: 1, members: [memberOf(rep)], archived };
+    const status = sorted.reduce((b, r) => (STRENGTH[r.status] > STRENGTH[b] ? r.status : b), "away");
+    const flag = status === "active" ? null : sorted.some((r) => r.flag === "blocked") ? "blocked" : sorted.some((r) => r.flag === "waiting") ? "waiting" : null;
+    const qs = sorted.map((r) => r.queuePos).filter((x) => x != null);
+    return { ...rep, key: s.gk, status, flag, where: sorted.some((r) => r.where === "dev") ? "dev" : rep.where, queuePos: qs.length ? Math.min(...qs) : null,
+      lastActive: Math.max(...sorted.map((r) => r.lastActive || 0)), sub: sorted.reduce((n, r) => n + r.sub, 0), isNew: sorted.some((r) => r.isNew),
+      hist: rep.hist.map((v, i) => (sorted.some((r) => r.hist[i]) ? 1 : 0)), count: sorted.length, members: sorted.map(memberOf), archived };
+  });
+}
+
 function snapshot() {
   const t = now(), nowMin = Math.floor(t / 60000);
-  const out = agents.map((a) => {
+  const gmap = groupKeys(), R = (k) => (k && gmap.get(k)) || k;
+  const rows = agents.map((a) => {
     let status = statusOf(a, t), where = a.room, flag = null;
     if (dev.holder === a.key) { where = "dev"; status = "active"; }
     const qi = (dev.queue || []).findIndex((q) => q.agent === a.key);
-    const lt = a.ceo ? a.ceoLastText : a.lastText;
-    if (!a.ceo && /\[CHẶN\]|bị chặn|đang chặn|\bblocked\b/i.test(lt) && status !== "active" && status !== "away" && t - a.lastTextAt < 3 * 3600000) flag = "blocked";
+    if (!a.ceo && /\[CHẶN\]|bị chặn|đang chặn|\bblocked\b/i.test(a.lastText) && status !== "active" && status !== "away" && t - a.lastTextAt < 3 * 3600000) flag = "blocked";
     else if (qi >= 0 && where !== "dev") { flag = "waiting"; where = "g1q"; }
     const L = !a.ceo && live.get(a.id);
+    // Chủ văn phòng không bao giờ hiện nội dung phiên: chỉ "Có mặt"/"Vắng" theo hoạt động.
+    const lt = a.ceo ? (status === "active" ? "Có mặt" : "Vắng") : agentStatusText(a, status);
     return { key: a.key, name: a.name, role: a.role, platform: a.platform, room: a.room, where, status, flag, session: a.ceo ? null : a.id.slice(0, 13), sessionId: a.ceo ? null : a.id, host: L && L.host ? L.host.slice(0, 8) : null,
       lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0,
       hasJournal: !!(a.file || a.ceo), isNew: !a.ceo && t - a.createdAt < 3600000, createdAt: a.ceo ? null : a.createdAt, hist: Array.from({ length: 60 }, (_, i) => (a.mins.has(nowMin - 59 + i) ? 1 : 0)) };
   });
-  const recent = events.filter((e) => t - e.t < 24 * 3600000);
+  const out = groupRows(rows, gmap, t);
+  const staff = out.filter((a) => a.platform !== "human"), liveStaff = staff.filter((a) => !a.archived);
+  const staffCounts = { cards: staff.length, sessions: rows.filter((r) => r.platform !== "human").length, active: liveStaff.filter((a) => a.status === "active").length,
+    waiting: liveStaff.filter((a) => a.status !== "active" && a.flag).length, idle: liveStaff.filter((a) => a.status !== "active" && !a.flag).length, archived: staff.length - liveStaff.length };
+  const recent = events.filter((e) => t - e.t < 24 * 3600000).map((e) => (R(e.from) === e.from && R(e.to) === e.to ? e : { ...e, from: R(e.from), to: R(e.to) }));
   const alerts = [];
   if (dev.idleSince && t - dev.idleSince > 15 * 60000 && dev.queue.length) alerts.push({ level: "warn", text: `DEV trống ${Math.round((t - dev.idleSince) / 60000)} phút, hàng chờ còn ${dev.queue.length} gói` });
   if (dev.holderSince && t - dev.holderSince > 60 * 60000) alerts.push({ level: "warn", text: `Lượt DEV đã giữ ${Math.round((t - dev.holderSince) / 60000)} phút (${dev.holderLabel || "?"})` });
@@ -526,10 +599,10 @@ function snapshot() {
   for (const c of sys.containers) { if (bad.includes(c)) badSince[c.name] = badSince[c.name] || t; else delete badSince[c.name]; }
   const longBad = bad.filter((c) => t - badSince[c.name] >= 180000);
   if (longBad.length) alerts.push({ level: "bad", text: `DEV: ${longBad.map((c) => c.name).join(", ")} không khỏe hơn 3 phút` });
-  const team = Array.from({ length: 180 }, (_, i) => { const m = nowMin - 179 + i; let c = 0, cx = 0, cl = 0; for (const a of agents) if (!a.ceo && a.mins.has(m)) { c++; if (a.platform === "codex") cx++; else cl++; } return { t: m * 60000, n: c, codex: cx, claude: cl }; });
+  const team = Array.from({ length: 180 }, (_, i) => { const m = nowMin - 179 + i; let c = 0, cx = 0, cl = 0; const seenG = new Set(); for (const a of agents) if (!a.ceo && a.mins.has(m) && !seenG.has(R(a.key))) { seenG.add(R(a.key)); c++; if (a.platform === "codex") cx++; else cl++; } return { t: m * 60000, n: c, codex: cx, claude: cl }; });
   const day0 = new Date(); day0.setHours(0, 0, 0, 0);
-  const turns = dev.lastRows.filter((r) => r.end && r.end >= +day0).map((r) => ({ start: r.start, end: r.end, agent: r.agent, who: r.who, pkg: r.pkg, fail: r.fail, state: r.state }));
-  if (dev.holderSince) turns.push({ start: dev.holderSince, end: t, agent: dev.holder, who: dev.holderLabel, pkg: dev.package, fail: false, live: true, state: "đang giữ lượt" });
+  const turns = dev.lastRows.filter((r) => r.end && r.end >= +day0).map((r) => ({ start: r.start, end: r.end, agent: R(r.agent), who: r.who, pkg: r.pkg, fail: r.fail, state: r.state }));
+  if (dev.holderSince) turns.push({ start: dev.holderSince, end: t, agent: R(dev.holder), who: dev.holderLabel, pkg: dev.package, fail: false, live: true, state: "đang giữ lượt" });
   const week = dev.weekRows || [];
   const unclosed = week.filter((r) => !r.end && !(dev.holderLabel && r === week[week.length - 1]));
   const match = { total: week.length, ok: week.length - unclosed.length, pct: week.length ? Math.floor(((week.length - unclosed.length) / week.length) * 100) : 100, bad: unclosed.slice(-20).map((r) => ({ t: r.start, pkg: r.pkg, why: "lấy lượt mà chưa nhả", line: r.raw })) };
@@ -537,17 +610,20 @@ function snapshot() {
   const taskView = tasks.map((tk) => {
     const rows = week.filter((r) => tk.pkgs.some((p) => r.pkg === p || r.pkg.startsWith(p)));
     const lt = rows[rows.length - 1] || null;
-    const holder = tk.holderKey || (lt && lt.agent) || null;
+    const holder = R(tk.holderKey || (lt && lt.agent) || null);
     const since = Math.max(tk.changedAt || 0, lt ? lt.t : 0);
     const stale = tk.state !== "done" && since && t - since > 3600000 && !(holder && st[holder] && st[holder].status === "active");
     const liveT = !!(lt && !lt.end && (dev.holder || dev.holderLabel) && lt === week[week.length - 1]);
-    return { ...tk, holder, since, stale, last: lt && { t: lt.t, live: liveT, unread: !lt.end && !liveT, fail: lt.fail, pkg: lt.pkg, state: lt.state, result: lt.result, usd: lt.usd, raw: !lt.end && !liveT ? lt.raw : null } };
+    return { ...tk, holderKey: R(tk.holderKey), holder, since, stale, last: lt && { t: lt.t, live: liveT, unread: !lt.end && !liveT, fail: lt.fail, pkg: lt.pkg, state: lt.state, result: lt.result, usd: lt.usd, raw: !lt.end && !liveT ? lt.raw : null } };
   });
   const ht = hopthuNow();
   if (ht.tong && ht.tong.nhac2) alerts.push({ level: "bad", text: `Hòm thư: ${ht.tong.nhac2} tin đã đọc lại ≥ 2 lần mà chưa xong` });
   const { weekRows, ...devOut } = dev;
-  return { now: t, sourceNotes, title: CFG.title, subtitle: CFG.subtitle, ownerName: CFG.ownerName, tinKet: { at: t, items: [] }, agents: out, dev: { ...devOut, lastRows: dev.lastRows.slice(-25), match },
-    turns, team, tasks: taskView, sys, events: recent.slice(-300), alerts, asks: ceoAsks(out, t), money: moneyOf(week, t) };
+  const devView = { ...devOut, holder: R(dev.holder), queue: dev.queue.map((q) => ({ ...q, agent: R(q.agent) })), lastRows: dev.lastRows.slice(-25).map((r) => ({ ...r, agent: R(r.agent) })) };
+  const money = moneyOf(week, t); money.today = money.today.map((x) => ({ ...x, who: R(x.who) }));
+  const asks = ceoAsks(rows, t).map((x) => ({ ...x, who: R(x.who), ...(x.to ? { to: R(x.to) } : {}) }));
+  return { now: t, sourceNotes, title: CFG.title, subtitle: CFG.subtitle, ownerName: CFG.ownerName, tinKet: { at: t, items: [] }, agents: out, staffCounts, dev: { ...devView, match },
+    turns, team, tasks: taskView, sys, events: recent.slice(-300), alerts, asks, money };
 }
 
 // ---------- vòng lặp ----------
@@ -580,7 +656,7 @@ function docsNow() {
   if (docsCache.json && now() - docsCache.at < 1500) return docsCache.json;
   const s = snapshot();
   const d = docs.build(CFG, DATA, mask, maskDoc, { tasks: s.tasks, asks: s.asks, dev: { holder: s.dev.holder, holderLabel: s.dev.holderLabel, package: s.dev.package, holderSince: s.dev.holderSince, idleSince: s.dev.idleSince, queue: s.dev.queue },
-    agents: s.agents.map((a) => ({ key: a.key, name: a.name, session: a.session, host: a.host, status: a.status, room: a.room, platform: a.platform, role: a.role })) });
+    agents: s.agents.map((a) => ({ key: a.key, name: a.name, session: a.session, host: a.host, status: a.status, room: a.room, platform: a.platform, role: a.role, count: a.count, archived: a.archived })) });
   docsCache = { at: now(), json: JSON.stringify(d) }; return docsCache.json;
 }
 
@@ -638,7 +714,7 @@ const officeServer = http.createServer((req, res) => {
   if (url.pathname === "/tongquan") return json(res, tongquanNow());
   if (url.pathname === "/docs") return json(res, docsNow());
   if (url.pathname.startsWith("/chat/")) {
-    chat.handle(req, res, url, { CFG, DATA, agentByKey: (k) => Object.hasOwn(byKey, k) ? byKey[k] : null, onEvent: pushEvent, ht: hopthuNow }).then((r) => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
+    chat.handle(req, res, url, { CFG, DATA, agentByKey: (k) => Object.hasOwn(byKey, k) ? byKey[k] : null, onEvent: pushEvent, ht: hopthuNow, groupKey: (k) => groupKeys().get(k) || k }).then((r) => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
     return;
   }
   const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
