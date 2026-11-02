@@ -25,8 +25,10 @@ function staticChecks() {
   assert.ok(/prefers-reduced-motion/.test(glass), 'phải tắt chuyển động khi người dùng yêu cầu');
   for (const f of ['agent.html', 'environment.html', 'taikhoan.html', 'projects.html', 'board.html', '2d.html', 'index.html', 'congviec.html', 'hopthu.html', 'tinnhan.html', 'hieusuat.html', 'noiquy.html', 'home.html'])
     assert.ok(read(f).includes('/glass.css'), f + ' phải nạp glass.css');
-  for (const href of ['/home.html', '/agent.html', '/board.html', '/taikhoan.html', '/tinnhan.html', '/index.html', '/2d.html', '/congviec.html', '/hopthu.html', '/noiquy.html', '/environment.html', '/hieusuat.html'])
+  for (const href of ['/home.html', '/board.html', '/taikhoan.html', '/tinnhan.html', '/index.html', '/2d.html', '/hieusuat.html', '/attention.html', '/harness.html'])
     assert.ok(dock.includes("'" + href), 'dock thiếu ' + href);
+  // Trang chờ xóa: không còn trong menu.
+  for (const href of ['/agent.html', '/congviec.html', '/hopthu.html', '/noiquy.html', '/environment.html']) assert.ok(!dock.includes("'" + href + "'"), 'menu còn ' + href);
   for (const label of ['Văn phòng', 'Cần bạn xử lý', 'Harness', 'Công cụ', 'Tài khoản AI', 'Nhật ký', 'Rời dự án']) assert.ok(dock.includes(label), 'dock thiếu ' + label);
   console.log('PASS static: id các khối, không innerHTML/eval/địa chỉ ngoài, mọi trang nạp glass.css, dock đủ mục.');
 }

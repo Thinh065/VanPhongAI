@@ -22,7 +22,8 @@ const ICON={
 };
 // [đường dẫn (có thể kèm #mốc), tên, biểu tượng]
 const MAIN=[['/index.html','Văn phòng','cube'],['/attention.html','Cần bạn xử lý','check'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
-const MORE=[['/home.html','Tổng quan','grid'],['/2d.html','Sơ đồ 2D','map'],['/board.html','Bảng điều hành','board'],['/agent.html','Giao việc / đề xuất','plus'],['/agent.html#cho-duyet','Chờ duyệt đề xuất','check'],['/tinnhan.html','Nhật ký','log'],['/congviec.html','Công việc','task'],['/hopthu.html','Hòm thư','mail'],['/noiquy.html','Nội quy','rule'],['/environment.html','Kiểm tra môi trường','env'],['/hieusuat.html','Thống kê AI','stat']];
+// Công cụ chỉ giữ trang còn dùng. Giao việc/đề xuất, Công việc, Hòm thư, Nội quy, Kiểm tra môi trường đã ẩn khỏi menu (vẫn mở được bằng địa chỉ) chờ xóa hẳn.
+const MORE=[['/home.html','Tổng quan','grid'],['/2d.html','Sơ đồ 2D','map'],['/board.html','Bảng điều hành','board'],['/tinnhan.html','Nhật ký','log'],['/hieusuat.html','Thống kê AI','stat']];
 const here=location.pathname==='/'?'/home.html':location.pathname;
 const pick=(list)=>{ // trong cả hai nhóm chỉ một mục được đánh dấu: ưu tiên mục khớp cả #mốc, rồi mục không có #mốc
  const all=list.filter(([h])=>h.split('#')[0]===here);
