@@ -397,3 +397,15 @@ Trang mới `/phien.html` (`public/phien.html`, `phien.js`, `phien.css`), mục 
 - Máy chủ: mỗi phiên trong `office-server.js` giữ vòng 24 tin trao đổi gần nhất (`talk`, đã che khóa, 700 ký tự/tin); route chỉ đọc `/talk` của văn phòng con trả thêm tin nhắn qua lại với phiên khác, các lần kết thúc lượt, số lệnh/lỗi 1 giờ qua. `/attention/session` hỏi các văn phòng toàn máy qua `/talk` (tham số `limit`, mặc định 12 như thanh phiên, tối đa 24; tổng chữ ≤ 16 000), không có thì lùi về sự kiện chung như cũ.
 
 Kiểm chứng: `tools/verify-phien.cjs` (file giao diện, route, giới hạn, che khóa) bằng nhật ký giả. Thử giao diện bằng `work/phien-ui/fixture.cjs` (HOME giả, cổng 7790); inspector design-taste-frontend `--app` 0 FAIL, 0 WARN ở 1440/768/390.
+
+## 03/11/2026 — Tối giản chữ, bộ màu Than ấm, văn phòng 3D toàn máy
+
+Tối giản (bộ Impeccable cài ở `.claude/skills/impeccable`, tắt gửi số liệu ở `~/.impeccable/config.json`, không hook): thang chữ chung 4 cỡ trong `glass.css` (`--fs-title` 22, `--fs-section` 16, `--fs-body` 14, `--fs-meta` 13; không chữ dưới 13px), nhịp khoảng cách `--sp-1..6`. Mỗi mục danh sách tối đa hai dòng; đường dẫn, mã phiên, chi tiết kỹ thuật dời vào `title` hoặc khung chi tiết. Trang Phiên ba cột (Phiên · Gần nhất · Hoạt động). Thanh phiên trái mặc định thu gọn khi `vp-rail:collapsed` chưa có giá trị; nút bật chỉ còn biểu tượng + số chờ; mỗi phiên là một thẻ có vạch trạng thái bên trái (vàng chờ bạn, xanh đang làm), ô chữ cái theo nền tảng và chấm trạng thái (nhấp nháy nhẹ khi đang làm, tắt khi `prefers-reduced-motion`).
+
+Bộ màu "Than ấm" (thay xám trung tính): nền nâu than `#15130f`, bề mặt `#1d1a15/#25211b/#2f2a22`, chữ `#f5efe6`, điểm nhấn cam san hô `#ff8a5b`, trạng thái `--live #4ade80`, `--warn #fbbf24`, `--bad #fb7185` (kèm `-soft` và `-ink` cho chữ trên nền nhạt). Màu nhận diện nền tảng mới: `--claude` (cam san hô) và `--codex` (xanh ngọc `#2dd4bf`), dùng chung cho ô chữ cái, nhân vật 3D (`PCOL` trong `index.html`), Sơ đồ 2D, Bảng điều hành, Thống kê; các trang không tự khai báo lại hai biến này. Tổng quan: ô số liệu có vạch màu theo ý nghĩa, trạng thái từng việc là nhãn màu ngay sau tên, hạn mức có thanh (xanh < 70%, vàng ≥ 70%, đỏ ≥ 90%).
+
+Menu: mục "Cần bạn xử lý" gộp dưới mục **Phiên** (số chờ hiện trên mục Phiên; đang ở `/attention.html` thì mục Phiên sáng). Trang Cần bạn xử lý còn một cột việc chờ (gồm mục Harness, đề xuất sửa mã), bỏ cột "Từng phiên AI" trùng trang Phiên.
+
+Văn phòng 3D (`index.html`): ngoài nhân viên của dự án đang chọn, các phiên đang làm/rảnh của dự án khác (đọc `/attention/state`, 5 giây/lần) cũng vào văn phòng — Claude ở Studio Claude, Codex ở Khu kỹ sư Codex, vai trò "Dự án <tên>". Họ chỉ để xem: thẻ chi tiết có link "Mở ở trang Phiên →" thay ô nhắn tin; vào lặng lẽ (không chào "Nhân viên mới", không đọc lại câu cũ); nghỉ lâu thì rời văn phòng.
+
+Sửa tràn ngang ở 375px: bảng token trang Tài khoản AI tự cuộn trong thẻ, hàng tab trang Phiên không vượt bề rộng màn hình.

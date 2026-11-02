@@ -173,3 +173,7 @@ Codex notify chỉ xác nhận xong lượt, không được gắn nhãn duyệt
 ## Khi sửa trang Phiên
 
 Chạy `node tools/verify-phien.cjs` và `node tools/verify-operations.cjs`. Giữ: số "Cần bạn" lấy từ `VPAttention.items()` (không tự đoán); dữ liệu lên trang chỉ qua `textContent`/`createElement`; không hiện số liệu không có trong nhật ký. `/attention/session` chỉ đọc, chỉ cho phiên có trong nhật ký toàn máy, tối đa 24 dòng × 700 ký tự và 16 000 ký tự tổng, nội dung đã qua `mask()`, không trả `cwd`/đường dẫn home. Khi chuột/focus trong danh sách, tự làm mới chỉ cập nhật hàng tại chỗ (không đổi thứ tự), bấm hàng mở phiên theo ID. Trang nào có `<body data-no-rail>` thì không nạp thanh phiên trái.
+
+## Khi sửa màu giao diện
+
+Chỉ dùng token của `public/glass.css` (bộ Than ấm). Màu nền tảng là `--claude`/`--codex`; trang không khai báo lại hai biến này, cảnh 3D dùng cùng giá trị (`PCOL`). `verify-home.cjs` chặn gradient, `backdrop-filter` và màu xanh tím cũ trong CSS riêng của trang. Mục "Cần bạn xử lý" nằm dưới mục Phiên trên menu, không thêm lại mục riêng.
