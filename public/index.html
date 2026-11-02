@@ -32,8 +32,9 @@ html,body{margin:0;height:100%;overflow:hidden;color:var(--text);font-family:var
 .stat b,.ask b{font-family:var(--mono);font-size:16px;font-weight:600}
 .stat span,.ask span{font-size:13px;color:var(--muted)}
 a.ask:focus-visible{outline:2px solid var(--accent-hue);outline-offset:2px}
-.pill.ask{background:var(--surface-1)!important}
+.pill.ask{background:var(--surface-1)!important;color:inherit;text-decoration:none}
 .pill.ask.on{background:var(--warn-soft)!important;border-color:var(--warn)}
+#card a.go{display:inline-block;margin-top:8px;color:var(--accent-hue);text-decoration:none}#card a.go:hover{text-decoration:underline}
 .ask.on b{color:var(--warn)}
 @media (max-width: 760px){ .ask:not(#ask){display:none} .stat{display:none} }
 .btn{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-height:36px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:var(--accent-ink);background:var(--accent-hue);border:0;border-radius:8px;padding:8px 14px}
@@ -104,9 +105,9 @@ a.ask:focus-visible{outline:2px solid var(--accent-hue);outline-offset:2px}
 <div class="bar">
   <div class="pill"><div class="logo">V</div><div class="ttl"><h1 id="ttl">Văn phòng AI</h1><small id="sub">Công ty AI · trực tiếp</small></div></div>
   <div class="pill"><span class="clock" id="clock"></span><span class="live" id="live"><i></i><span class="lt"></span></span></div>
-  <div class="pill k"><div><b id="k1">–</b><span>Đang làm</span></div><div><b id="k2">–</b><span>Chờ/chặn</span></div><div><b id="k3">–</b><span>Lượt DEV</span></div><div><b id="k4">–</b><span>Việc ưu tiên</span></div></div>
-  <div class="pill ask" id="ask" title="Số việc đang chờ bạn quyết định"><b id="askN">–</b><span>Việc đang chờ bạn</span></div>
-  <div class="pill stat" title="Chi phí AI hôm nay (ước tính)"><b id="money">–</b><span>Chi phí AI hôm nay</span></div>
+  <div class="pill k"><div><b id="k1">–</b><span>Đang làm</span></div><div><b id="k2">–</b><span>Rảnh</span></div><div title="Token vào + ra hôm nay của mọi tài khoản (không tính bộ nhớ đệm)"><b id="k3">–</b><span>Token hôm nay</span></div><div title="Số dự án có phiên đang làm"><b id="k4">–</b><span>Dự án đang chạy</span></div></div>
+  <a class="pill ask" id="ask" href="/phien.html" title="Phiên đang chờ bạn (cùng số trên mục Phiên); bấm để mở trang Phiên"><b id="askN">–</b><span>Phiên chờ bạn</span></a>
+  <div class="pill stat" title="Ước tính từ token của dự án đang chọn theo bảng giá; không phải hóa đơn"><b id="money">–</b><span>Chi phí ước tính · dự án này</span></div>
   <div class="sp"></div>
 </div>
 <aside id="attention-peek" aria-label="Cần bạn xử lý" hidden><h2>Cần bạn xử lý</h2><div id="peek-list">Đang đọc trạng thái…</div><a href="/attention.html">Xem tất cả phiên →</a></aside>
@@ -638,13 +639,17 @@ function showGroup() {
   }
 }
 function removeBot(k) { const b = bots[k]; if (!b) return; scene.remove(b.g); dropItem(b.item); dropItem(b.sayItem); delete bots[k]; if (selected === k) { selected = null; $("card").style.display = "none"; } }
-// Phiên đang chạy ở dự án khác (bản đọc toàn máy): vào studio theo nền tảng, chỉ để xem, không nhắn từ đây.
-let others = [], guestKeys = new Set();
+// Phiên đang chạy ở dự án khác (bản đọc toàn máy, bỏ phiên tự động như codex exec): vào studio theo nền tảng, chỉ để xem.
+let others = [], guestKeys = new Set(), tokToday = null;
 async function pullOthers() { try { const r = await fetch("/attention/state", { cache: "no-store" }); if (r.ok) others = (await r.json()).sessions || []; } catch {} }
 pullOthers(); setInterval(pullOthers, 5000);
+// Token hôm nay của mọi tài khoản (cùng cách tính với Tổng quan: vào + ra, bỏ tài khoản trùng).
+async function pullTokens() { try { const r = await fetch("/accounts/usage", { cache: "no-store" }); if (r.ok) tokToday = ((await r.json()).accounts || []).filter((a) => a && !a.overlap).reduce((n, a) => n + ((a.today && a.today.input) || 0) + ((a.today && a.today.output) || 0), 0); } catch {} }
+pullTokens(); setInterval(pullTokens, 60000);
+const fmtTok = (n) => n >= 1e6 ? (n / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " tr" : n >= 1e3 ? Math.round(n / 1e3).toLocaleString("vi-VN") + " k" : String(Math.round(n || 0));
 function guestsFor(s) {
   const own = new Set(s.agents.map((a) => a.key));
-  return others.filter((o) => (o.status === "active" || o.status === "idle") && !own.has(o.key) && (o.platform === "claude" || o.platform === "codex")).map((o) => ({
+  return others.filter((o) => (o.status === "active" || o.status === "idle") && !o.auto && !own.has(o.key) && (o.platform === "claude" || o.platform === "codex")).map((o) => ({
     key: o.key, sessionId: o.sessionId, name: o.name, role: "Dự án " + (o.project || "khác"), platform: o.platform, room: o.platform, where: o.platform,
     status: o.status, flag: null, lastText: o.lastText, lastTextAt: o.lastTextAt, lastActive: o.lastActive, sub: o.sub || 0, guest: o.project || "khác",
   }));
@@ -657,17 +662,20 @@ function apply(s) {
   for (const a of s.agents) if (a.archived && bots[a.key]) removeBot(a.key); // phiên đã lưu trữ rời văn phòng (các trang khác cũng ẩn)
   const A = s.agents.filter((a) => !a.archived), staff = A.filter((a) => a.platform !== "human");
   $("clock").textContent = new Date(s.now).toLocaleTimeString("vi-VN", { hour12: false });
-  $("k1").textContent = staff.filter((a) => a.status === "active" && !a.flag).length;
-  $("k2").textContent = A.filter((a) => a.flag).length;
+  // Số trên đầu trang lấy từ nhật ký thật (gồm phiên dự án khác đang có mặt), không từ sổ điều phối.
+  const working = staff.filter((a) => a.status === "active");
+  $("k1").textContent = working.length; $("k2").textContent = staff.filter((a) => a.status === "idle").length;
+  $("k3").textContent = tokToday == null ? "–" : fmtTok(tokToday);
+  $("k4").textContent = new Set(working.map((a) => a.guest || "")).size;
   const holder = A.find((a) => a.key === s.dev.holder), busy = !!(s.dev.holder || s.dev.holderLabel);
-  $("k3").textContent = busy ? (holder ? short(holder.name) : "có người") : "rảnh " + ago(s.dev.idleSince);
-  $("k4").textContent = `${s.tasks.filter((t) => t.state === "done").length}/${s.tasks.length}`;
   document.title = s.title; $("ttl").textContent = s.title; $("sub").textContent = s.subtitle || "";
-  $("askN").textContent = s.asks.length; $("ask").classList.toggle("on", s.asks.length > 0);
+  { const nb = document.getElementById("nav-review-count"), n = nb && !nb.hidden ? Number(String(nb.textContent).replace(/\D/g, "")) || 0 : 0; // cùng số trên mục Phiên
+    $("askN").textContent = nb && !nb.hidden ? nb.textContent : "0"; $("ask").classList.toggle("on", n > 0); }
   { const md = s.money.days[s.money.days.length - 1]; $("money").textContent = "$" + md.usd.toFixed(2).replace(".", ","); }
   devLight.intensity = busy ? 80 : 0; ringMat.opacity = busy ? .95 : .25; holo.material.emissiveIntensity = busy ? 1.6 : .15;
   devLbl.textContent = ""; devLbl.append(document.createTextNode(holder ? `${short(holder.name)} đang giữ lượt DEV · ${ago(s.dev.holderSince)}` : busy ? s.dev.holderLabel : `Chưa có gì đang chạy ở DEV · ${ago(s.dev.idleSince)}`));
   if (s.dev.package) devLbl.append(h("small", "", s.dev.package));
+  devLbl.style.display = busy || s.dev.lastRowAt ? "" : "none"; // dự án chưa từng dùng lượt DEV của sổ điều phối thì không treo nhãn "chưa có gì"
   buildRacks(s.sys.containers.length ? s.sys.containers : [1, 2, 3, 4, 5]); // không dùng Docker: 5 tủ máy trang trí
   if (!s.sys.containers.length) { racks.forEach((r) => r.leds.forEach((l) => l.material.color.setHex(busy || Math.random() > .5 ? 0x7ccf9b : 0x2f6b48))); }
   s.sys.containers.forEach((c, i) => { const ok = c.state === "running" && !/unhealthy|Restarting/i.test(c.status); if (c.retired) return racks[i]?.leds.forEach((l) => l.material.color.setHex(0x23262b)); racks[i]?.leds.forEach((l, j) => l.material.color.setHex(ok ? (Math.random() > .25 || j % 2 ? 0x7ccf9b : 0x2f6b48) : (j % 2 ? 0xe8a39b : 0x5a2b27))); });
@@ -716,8 +724,8 @@ function showCard() {
   const st = a.harness && a.flag ? (a.flag === "blocked" ? "cần người duyệt" : "chờ tới lượt") : a.flag === "blocked" ? "bị chặn" : a.flag === "waiting" ? `chờ lượt DEV #${a.queuePos || ""}` : a.where === "dev" ? "đang trên DEV" : { active: "đang làm", idle: "đang rảnh", away: "nghỉ lâu", offline: "không đọc được nhật ký" }[a.status];
   info.append(h("div", "m", `${a.role} · ${a.platform === "codex" ? "Codex" : a.platform === "claude" ? "Claude" : "Người"} · ${st} · hoạt động ${ago(a.lastActive)} trước`));
   if (a.lastText) info.appendChild(h("p", "", "“" + a.lastText + "”"));
-  if (a.guest) { c.querySelector(".chat")?.remove(); const go = h("a", "m", "Mở ở trang Phiên →"); go.href = "/phien.html#" + a.platform + ":" + encodeURIComponent(a.sessionId || ""); info.appendChild(go); return; }
-  window.ChatBox && ChatBox.mount(c, a);
+  // Trả lời và giao bước tiếp ngay trong phiên: văn phòng không nhắn hộ (hòm thư cũ chỉ có tác dụng khi agent tự đọc sổ).
+  if (a.platform !== "human") { const go = h("a", "m go", a.harness ? "Xem ở trang Harness →" : "Mở ở trang Phiên →"); go.href = a.harness ? "/harness.html" : "/phien.html#" + a.platform + ":" + encodeURIComponent(a.sessionId || ""); info.appendChild(go); }
 }
 window.thuTin = (from, to, title, kind = "msg") => handle({ t: Date.now(), kind, from, to, title }, true); // thử hiệu ứng tin nhắn
 let lastMsgAt = 0;
@@ -726,7 +734,6 @@ es.onmessage = (m) => { lastMsgAt = Date.now(); $("live").className = "live"; tr
 es.onerror = () => { $("live").className = "live off"; };
 setInterval(async () => { if (Date.now() - lastMsgAt < 3000) return; try { const r = await fetch("state", { cache: "no-store" }); if (r.ok) { $("live").className = "live"; apply(await r.json()); } } catch { $("live").className = "live off"; } }, 1000);
 </script>
-<script src="chat-ui.js"></script>
 <script src="/workspace-ui.js" defer></script>
 </body>
 </html>

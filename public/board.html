@@ -511,7 +511,8 @@ function showDetail() {
   if (a.lastText) info.appendChild(h("p", "", "“" + a.lastText + "”"));
   const mine = s.events.filter((e) => e.from === a.key || e.to === a.key).slice(-5).reverse();
   if (mine.length) { const t = h("div"); t.style.marginTop = "8px"; t.appendChild(h("div", "sub-h", "Tin gần nhất")); for (const e of mine) t.appendChild(h("div", "", `${hhmm(e.t)} · ${name(e.from)} → ${name(e.to)}: ${e.title}`)); info.appendChild(t); }
-  window.ChatBox && ChatBox.mount(d, a);
+  // Trả lời ngay trong phiên; văn phòng không nhắn hộ.
+  if (a.platform !== "human" && !d.querySelector("a.go")) { const go = h("a", "go", a.harness ? "Xem ở trang Harness →" : "Mở ở trang Phiên →"); go.href = a.harness ? "/harness.html" : "/phien.html#" + a.platform + ":" + encodeURIComponent(a.sessionId || ""); go.style.cssText = "display:inline-block;margin-top:10px;color:var(--accent-hue)"; d.appendChild(go); }
 }
 
 let lastMsgAt = 0;
@@ -523,7 +524,6 @@ setInterval(async () => {
   try { const r = await fetch("state", { cache: "no-store" }); if (r.ok) { $("live").className = "live"; render(await r.json()); } } catch { $("live").className = "live off"; }
 }, 1000);
 </script>
-<script src="chat-ui.js"></script>
 <script src="/workspace-ui.js" defer></script>
 </body>
 </html>
