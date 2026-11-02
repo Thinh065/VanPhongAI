@@ -64,6 +64,36 @@ function firstLine(f) {
   const fd = fs.openSync(f, "r");
   try { const b = Buffer.alloc(1 << 20); const n = fs.readSync(fd, b, 0, b.length, 0); const nl = b.subarray(0, n).indexOf(10); return b.subarray(0, nl < 0 ? n : nl).toString("utf8"); } finally { fs.closeSync(fd); }
 }
+// Chỉ đọc tối đa 1 MiB đầu nhật ký; không suy chế độ chạy từ nội dung người dùng/lệnh công cụ.
+function journalPrefix(file) {
+  const st = safeStat(file); if (!st) return [];
+  const buf = readRange(file, 0, Math.min(st.size, 1048576));
+  const text = buf.toString('utf8'), end = st.size > buf.length ? text.lastIndexOf('\n') : text.length;
+  const rows = [];
+  for (const line of text.slice(0, Math.max(0, end)).split('\n')) { try { rows.push(JSON.parse(line)); } catch {} }
+  return rows;
+}
+function claudeAuto(rows) {
+  return rows.slice(0, 32).some(r => {
+    const meta = [r, r.metadata].filter(x => x && typeof x === 'object');
+    return meta.some(m => ['sdk-cli', 'sdk-ts', 'sdk-py'].includes(m.entrypoint) || m.isInteractive === false || m.isNonInteractive === true || m.print === true || m.printMode === true ||
+      [m.argv, m.args].some(args => Array.isArray(args) && args.some(v => v === '-p' || v === '--print' || (typeof v === 'string' && v.startsWith('--print=')))));
+  });
+}
+function codexPromptTitle(rows) {
+  for (const r of rows) {
+    const p = r.payload;
+    if (r.type !== 'response_item' || p?.type !== 'message' || p.role !== 'user') continue;
+    let text = textOfContent(p.content).trim();
+    // Các tin chèn tự động đứng riêng (AGENTS.md, lịch sử duyệt...) không phải tên việc.
+    if (/^#\s*AGENTS\.md\b/i.test(text)) continue;
+    text = text.replace(/<(environment_context|instructions|system_reminder|system-reminder|developer_instructions|user_instructions)\b[^>]*>[\s\S]*?<\/\1>/gi, '').trim();
+    if (!text || NOT_HUMAN.test(text)) continue;
+    const clean = mask(text), sentence = clean.match(/^.*?[.!?。！？](?=\s|$)/u)?.[0] || clean;
+    return clip(sentence, 60);
+  }
+  return null;
+}
 const boDau = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
 
 // ---------- phiên nào thuộc dự án của bạn ----------
@@ -94,21 +124,24 @@ function roomOf(name, platform, o) {
 function addAgent(platform, id, file, name, createdAt) {
   const key = (platform === "codex" ? "x-" : "c-") + id;
   if (byKey[key]) return byKey[key];
-  const o = override(name, id), nm = clip(mask((o && o.name) || name), 40);
+  const o = override(name, id), nm = clip(mask((o && o.name) || name), platform === 'codex' ? 60 : 40);
   const a = blank({ key, id, platform, journal: platform + ":" + id, autoName: !(o && o.name), name: nm, title: mask((o && o.name) || name), aliases: [nm],
-    role: (o && o.role) || (platform === "codex" ? "Kỹ sư Codex" : "Kỹ sư Claude Code"), room: roomOf((o && o.name) || name, platform, o), auto: true, createdAt: createdAt || now() });
+    role: (o && o.role) || (platform === "codex" ? "Kỹ sư Codex" : "Kỹ sư Claude Code"), room: roomOf((o && o.name) || name, platform, o), auto: false, createdAt: createdAt || now() });
   a.file = file;
   // The original working folder is needed to resume Claude sessions in subfolders, and names the project in machine mode.
   try {
-    const st = safeStat(file), prefix = readRange(file, 0, Math.min(st?.size || 0, 1048576)).toString('utf8');
-    for (const line of prefix.split('\n')) { let r; try { r = JSON.parse(line); } catch { continue; } const cwd = r.cwd || r.payload?.cwd; if (typeof cwd === 'string' && inProject(cwd)) { a.cwd = cwd; break; } }
+    const rows = journalPrefix(file), meta = rows[0]?.type === 'session_meta' ? rows[0].payload : null;
+    // Codex: chạy bằng `codex exec`, hoặc phiên con do Codex tự tạo (source.subagent, ví dụ Guardian review duyệt quyền).
+    a.auto = platform === 'codex' ? meta?.originator === 'codex_exec' || meta?.source === 'exec' || !!(meta?.source && typeof meta.source === 'object' && meta.source.subagent) : claudeAuto(rows);
+    if (platform === 'codex' && projectSources.isDefaultTitle(name, platform, id)) setName(a, codexPromptTitle(rows));
+    for (const r of rows) { const cwd = r.cwd || r.payload?.cwd; if (typeof cwd === 'string' && inProject(cwd)) { a.cwd = cwd; break; } }
   } catch {}
   agents.push(a); byKey[key] = a; return a;
 }
 function setName(a, name) {
   if (!a.autoName || !name) return;
   a.title = mask(name);
-  const n = clip(mask(name), 40); if (n === a.name) return;
+  const n = clip(mask(name), a.platform === 'codex' ? 60 : 40); if (n === a.name) return;
   a.name = n; a.aliases = [n]; a.room = roomOf(n, a.platform, override(n, a.id));
 }
 
@@ -138,9 +171,16 @@ function claudeTitle(f) {
   return null;
 }
 function codexNames() {
-  if (CFG.sourceMode === "project") return Object.fromEntries(scopedCodex.map(e => [e.id, e.name]));
+  if (CFG.sourceMode === "project") return Object.fromEntries(scopedCodex.filter(e => !projectSources.isDefaultTitle(e.name, 'codex', e.id)).map(e => [e.id, e.name]));
   const m = {};
   try { for (const l of fs.readFileSync(path.join(CFG.codexDir, "session_index.jsonl"), "utf8").split("\n")) { try { const j = JSON.parse(l); if (j.id && j.thread_name) m[j.id] = j.thread_name; } catch {} } } catch {}
+  let db;
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    db = new DatabaseSync(path.join(CFG.codexDir, 'state_5.sqlite'), { readOnly: true });
+    for (const r of db.prepare("SELECT id,title FROM threads WHERE title IS NOT NULL AND trim(title) <> ''").all()) m[r.id] = r.title;
+  } catch {} finally { db?.close(); }
+  for (const [id, title] of Object.entries(m)) if (projectSources.isDefaultTitle(title, 'codex', id)) delete m[id];
   return m;
 }
 function walk(dir, out) {
@@ -184,7 +224,13 @@ function discover() {
     let meta; try { meta = JSON.parse(firstLine(f)).payload || {}; } catch { notStaff.add(f); continue; }
     if (!meta.id || hidden.has(meta.id) || !inProject(meta.cwd || "")) { notStaff.add(f); continue; }
     const ex = byKey["x-" + meta.id];
-    if (ex) { if (ex.file !== f && st.mtimeMs > (safeStat(ex.file) || { mtimeMs: 0 }).mtimeMs) { ex.file = f; ex.offset = 0; ex.size = 0; } continue; }
+    if (ex) {
+      if (ex.file !== f && st.mtimeMs > (safeStat(ex.file) || { mtimeMs: 0 }).mtimeMs) { ex.file = f; ex.offset = 0; ex.size = 0; }
+      if (projectSources.isDefaultTitle(ex.title, 'codex', ex.id) && ex.titleScanSize !== st.size) {
+        try { setName(ex, codexPromptTitle(journalPrefix(ex.file))); ex.titleScanSize = st.size; } catch {}
+      }
+      continue;
+    }
     names = names || codexNames();
     addAgent("codex", meta.id, f, names[meta.id] || `Codex ${meta.id.slice(0, 13)}`, Date.parse(meta.timestamp || "") || st.birthtimeMs);
   }
@@ -632,7 +678,7 @@ function snapshot() {
     const L = !a.ceo && live.get(a.id);
     // Chủ văn phòng không bao giờ hiện nội dung phiên: chỉ "Có mặt"/"Vắng" theo hoạt động.
     const lt = a.ceo ? (status === "active" ? "Có mặt" : "Vắng") : agentStatusText(a, status);
-    return { key: a.key, name: a.name, role: a.role, platform: a.platform, room: a.room, where, status, flag, session: a.ceo ? null : a.id.slice(0, 13), sessionId: a.ceo ? null : a.id, host: L && L.host ? L.host.slice(0, 8) : null,
+    return { key: a.key, name: a.name, role: a.role, platform: a.platform, auto: a.auto === true, room: a.room, where, status, flag, session: a.ceo ? null : a.id.slice(0, 13), sessionId: a.ceo ? null : a.id, host: L && L.host ? L.host.slice(0, 8) : null,
       lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, lastUserAt: a.ceo ? 0 : a.lastUserAt, cwd: a.ceo ? null : a.cwd || PROJECTS[0] || null, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0, subs: a.ceo ? [] : a.subs || [],
       hasJournal: !!(a.file || a.ceo), isNew: !a.ceo && t - a.createdAt < 3600000, createdAt: a.ceo ? null : a.createdAt, hist: Array.from({ length: 60 }, (_, i) => (a.mins.has(nowMin - 59 + i) ? 1 : 0)) };
   });

@@ -227,7 +227,7 @@ async function handle(req,res){
  if(url.pathname==='/attention/state'&&req.method==='GET'){
   // Phiên của mọi dự án trên máy (chỉ trên máy này, cho chủ văn phòng); không cần chọn dự án. Kèm folder đang làm và phiên con của Claude.
   const s=await machineState(),signals=readSignals(STORE);
-  const sessions=(s.sessions||[]).map(a=>withSignal(a,signals)).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,account:a.account,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,signal:a.signal||null,project:projectName(a.cwd),folder:a.cwd?String(a.cwd).replace(/^\\\\\?\\/,''):'',sub:a.sub||0,subs:a.subs||[]}));
+  const sessions=(s.sessions||[]).map(a=>withSignal(a,signals)).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,account:a.account,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,signal:a.signal||null,project:projectName(a.cwd),folder:a.cwd?String(a.cwd).replace(/^\\\\\?\\/,''):'',sub:a.sub||0,subs:a.subs||[],auto:a.auto===true}));
   return json(res,200,{now:s.now,sessions,sessionAsks:s.sessionAsks||[],accounts:s.accounts});
  }
  if(url.pathname==='/attention/session'&&req.method==='GET'){

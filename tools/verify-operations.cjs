@@ -18,6 +18,16 @@ async function unit() {
   const later = a(id1, { completedAt: now - 20000, lastUserAt: now - 500, lastTextAt: now - 1000 });
   assert.equal(attention.items({ sessions: [later] }, {}, {}, now).length, 0, 'old completion cannot complete a new request');
   assert.equal(attention.items({ sessions: [a(id1, { status: 'active' })] }, {}, {}, now).length, 0);
+  const auto = a(id1, { auto: true, completedAt: now - 1000 });
+  assert.equal(attention.items({ sessions: [auto] }, {}, {}, now).length, 0, 'automatic completion does not wait for a person');
+  assert.equal(attention.items({ sessions: [a(id1, { auto: true })] }, {}, {}, now).length, 0, 'automatic reply does not wait for a person');
+  for (const event of ['completed', 'permission', 'input']) {
+    const signaled = { ...auto, signal: { t: now, event, message: 'Tín hiệu' } };
+    const list = attention.items({ sessions: [signaled] }, {}, {}, now);
+    assert.equal(list.length, event === 'completed' ? 0 : 1, 'automatic signal ' + event);
+    if (list.length) assert.equal(list[0].kind, event);
+  }
+  assert.equal(attention.items({ sessions: [auto], sessionAsks: [{ who: auto.key, since: now, text: 'Cần duyệt?', exact: true }] }, {}, {}, now)[0].kind, 'question', 'automatic explicit question still needs a person');
   const questions = Array.from({ length: 20 }, (_, i) => ({ who: s1.key, since: now - i, text: 'Hỏi ' + i, exact: true, id: String(i) }));
   assert.equal(attention.items({ sessions: [s1], sessionAsks: questions }, {}, {}, now).length, 20, 'all questions, no 14-row truncation');
   items = attention.items({ sessions: [s1, s2], sessionAsks: [{ who: s1.key, text: 'Chọn?', since: now - 1000, exact: true }] }, {}, {}, now);
@@ -65,16 +75,38 @@ async function http() {
   const cfg = path.join(tmp, 'config.json'), project = path.join(tmp, 'project'), home = path.join(tmp, 'empty-home'); fs.mkdirSync(project); fs.mkdirSync(home);
   // Một phiên Codex giả ở folder khác dự án đang chọn: trang Cần bạn xử lý (toàn máy) vẫn phải thấy nó.
   const elsewhere = path.join(tmp, 'du-an-khac'), day = path.join(home, '.codex', 'sessions', '2026', '11', '02'); fs.mkdirSync(elsewhere); fs.mkdirSync(day, { recursive: true });
-  fs.writeFileSync(path.join(day, 'rollout-' + id2 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id2, cwd: elsewhere, timestamp: new Date().toISOString() } }) + '\n');
+  const user = text => ({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
+  fs.writeFileSync(path.join(day, 'rollout-' + id2 + '.jsonl'), [
+    { type: 'session_meta', payload: { id: id2, cwd: elsewhere, originator: 'codex_exec', timestamp: new Date().toISOString() } },
+    user('# AGENTS.md instructions for fixture\n<INSTRUCTIONS>Không dùng làm tên</INSTRUCTIONS>'),
+    user('<environment_context>Không dùng làm tên</environment_context>'),
+    user('<environment_context>Folder</environment_context>\nSửa bộ đọc\nphiên. Câu sau không thuộc tên.'),
+    { type: 'event_msg', payload: { type: 'task_complete' }, timestamp: new Date().toISOString() }
+  ].map(JSON.stringify).join('\n') + '\n');
   // Tài khoản Codex thứ hai (home của hồ sơ codex-cli) và một phiên Claude có phiên con (subagent) kèm file .meta.json.
   const id3 = '11111111-1111-4111-8111-333333333333', id4 = '11111111-1111-4111-8111-444444444444', day2 = path.join(home, '.codex-b', 'sessions', '2026', '11', '02'); fs.mkdirSync(day2, { recursive: true });
-  fs.writeFileSync(path.join(day2, 'rollout-' + id4 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id4, cwd: elsewhere, timestamp: new Date().toISOString() } }) + '\n');
+  fs.writeFileSync(path.join(day2, 'rollout-' + id4 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id4, cwd: elsewhere, originator: 'codex_cli_rs', source: 'cli', timestamp: new Date().toISOString() } }) + '\n');
+  // Phiên con Codex tự tạo (Guardian review duyệt quyền) cũng là tự động dù chạy trong ứng dụng.
+  const id5 = '11111111-1111-4111-8111-888888888888';
+  fs.writeFileSync(path.join(day2, 'rollout-' + id5 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id5, cwd: elsewhere, originator: 'codex_work_desktop', source: { subagent: { other: 'guardian' } }, timestamp: new Date().toISOString() } }) + '\n');
   const cdir = path.join(home, '.claude', 'projects', 'du-an-khac'), subs = path.join(cdir, id3, 'subagents'); fs.mkdirSync(subs, { recursive: true });
-  fs.writeFileSync(path.join(cdir, id3 + '.jsonl'), JSON.stringify({ type: 'user', cwd: elsewhere, sessionId: id3, timestamp: new Date().toISOString(), message: { role: 'user', content: 'Làm phần A' } }) + '\n');
+  fs.writeFileSync(path.join(cdir, id3 + '.jsonl'), JSON.stringify({ type: 'user', entrypoint: 'sdk-cli', cwd: elsewhere, sessionId: id3, timestamp: new Date().toISOString(), message: { role: 'user', content: 'Làm phần A' } }) + '\n');
+  const claudeCases = [
+    ['555555555555', { entrypoint: 'sdk-ts' }, true],
+    ['666666666666', { argv: ['claude', '-p'] }, true],
+    ['777777777777', {}, false]
+  ].map(([suffix, meta, expected]) => {
+    const sid = '11111111-1111-4111-8111-' + suffix;
+    fs.writeFileSync(path.join(cdir, sid + '.jsonl'), [
+      { type: 'file-history-snapshot' },
+      { ...meta, cwd: elsewhere, type: 'user', sessionId: sid, timestamp: new Date().toISOString(), message: { role: 'user', content: 'Ví dụ entrypoint sdk-cli và cờ -p trong lời nói không phải metadata' } }
+    ].map(JSON.stringify).join('\n') + '\n');
+    return [sid, expected];
+  });
   fs.writeFileSync(path.join(subs, 'agent-abc123.jsonl'), '{}\n'); fs.writeFileSync(path.join(subs, 'agent-abc123.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'Tìm chỗ đọc phiên', model: 'haiku', finished: true }));
   const probe = net.createServer(); await new Promise(r => probe.listen(0, '127.0.0.1', r)); const port = probe.address().port; await new Promise(r => probe.close(r));
   fs.writeFileSync(cfg, JSON.stringify({ port, dataDir: path.join(tmp, 'data'), modelProfiles: [{ id: 'codex-b', label: 'Codex · tài khoản B · m1 · high', provider: 'codex-cli', model: 'm1', effort: 'high', home: path.join(home, '.codex-b') }] }));
-  let out = ''; const child = fork(path.join(ROOT, 'server.js'), [], { env: { ...process.env, VP_CONFIG_FILE: cfg, PORT: String(port), USERPROFILE: home, HOME: home, APPDATA: home, LOCALAPPDATA: home }, execArgv: [], windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  let out = ''; const child = fork(path.join(ROOT, 'server.js'), [], { env: { ...process.env, VP_CONFIG_FILE: cfg, PORT: String(port), VP_LIVE_QUOTA: '0', USERPROFILE: home, HOME: home, APPDATA: home, LOCALAPPDATA: home }, execArgv: [], windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   child.stdout.on('data', c => out += c); child.stderr.on('data', () => {});
   const base = 'http://127.0.0.1:' + port, get = route => fetch(base + route, { signal: AbortSignal.timeout(6000) });
   const post = (route, body, headers = {}) => fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) });
@@ -84,6 +116,7 @@ async function http() {
     let machine = { sessions: [] }; for (let i = 0; i < 50 && !machine.sessions.length; i++) { const r = await get('/attention/state'); assert.equal(r.status, 200, 'machine state needs no selected project'); machine = await r.json(); if (!machine.sessions.length) await new Promise(r => setTimeout(r, 200)); }
     assert.ok(Array.isArray(machine.sessionAsks)); const other = machine.sessions.find(x => x.sessionId === id2);
     assert.ok(other, 'session of another folder is listed'); assert.equal(other.project, 'du-an-khac'); assert.equal(other.folder, elsewhere, 'folder of the session'); assert.equal(other.account, 'codex'); assert.ok(machine.sessions.every(x => !('cwd' in x)));
+    assert.equal(other.name, 'Sửa bộ đọc phiên.', 'first real user sentence supplies the name');
     for (let i = 0; i < 50 && !(machine.sessions.some(x => x.sessionId === id4) && machine.sessions.some(x => x.sessionId === id3 && x.subs.length)); i++) { await new Promise(r => setTimeout(r, 200)); machine = await (await get('/attention/state')).json(); }
     assert.equal(machine.sessions.find(x => x.sessionId === id4)?.account, 'codex-1', 'second Codex home is its own account');
     const labels = Object.fromEntries((machine.accounts || []).map(a => [a.id, a.label])); assert.equal(labels['codex-1'], 'Codex · tài khoản B'); assert.equal(labels.claude, 'Claude');
@@ -108,6 +141,12 @@ async function http() {
     assert.equal((await post('/desktop/start-harness', { ...input, confirm: false, goal: 'A fixture harness request' })).status, 400);
     const state = await (await get('/state')).json(); assert.ok(Array.isArray(state.sessions)); assert.ok(Array.isArray(state.sessionAsks));
     await post('/workspace/leave', {});
+    assert.equal(other.auto, true, 'codex_exec is automatic in the public API');
+    assert.equal(attention.items({ sessions: [other] }, {}, {}, Date.now()).length, 0);
+    assert.equal(machine.sessions.find(x => x.sessionId === id4)?.auto, false, 'interactive Codex stays interactive');
+    assert.equal(machine.sessions.find(x => x.sessionId === '11111111-1111-4111-8111-888888888888')?.auto, true, 'Codex subagent (Guardian review) is automatic');
+    assert.equal(main.auto, true, 'Claude SDK metadata is automatic');
+    for (const [sid, expected] of claudeCases) assert.equal(machine.sessions.find(s => s.sessionId === sid)?.auto, expected, 'Claude metadata ' + sid);
     console.log('PASS HTTP: machine-wide attention without a project (accounts per Codex home, folder, Claude sub-sessions), new pages, JSON/Origin boundaries, selected project/generation/session membership, no native launch, per-session state.');
   } finally { if (child.exitCode === null) child.kill(); }
 }

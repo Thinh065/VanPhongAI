@@ -17,7 +17,7 @@
     for (const a of sessions) {
       const s = currentSignal(a, now); if (!s) continue;
       signaled.set(a.key, s.t);
-      if (s.event === 'working' || (s.event === 'completed' && now - s.t > REPLY_MS)) continue;
+      if (s.event === 'working' || (s.event === 'completed' && (a.auto || now - s.t > REPLY_MS))) continue;
       const kind = s.event === 'completed' ? 'reply' : s.event, id = 'signal:' + a.platform + ':' + a.sessionId + ':' + s.event + ':' + s.t;
       if (seen[id] && kind === 'reply') continue;
       const label = { permission: 'Cần duyệt quyền', input: 'Đang chờ bạn', reply: 'Đã kết thúc lượt' }[kind];
@@ -34,7 +34,7 @@
     for (const a of sessions) {
       const at = stamp(a);
       const completed = !!a.completedAt && a.completedAt >= (a.lastUserAt || 0) && a.completedAt >= (a.lastTextAt || 0);
-      if (signaled.has(a.key) || asked.has(a.key) || a.status === 'active' || !at || now - at > REPLY_MS) continue;
+      if (a.auto || signaled.has(a.key) || asked.has(a.key) || a.status === 'active' || !at || now - at > REPLY_MS) continue;
       if (!completed && !(a.lastUserAt > 0 && a.lastTextAt > a.lastUserAt)) continue;
       const id = 'reply:' + a.sessionId + ':' + at;
       if (!seen[id]) out.push({ id, kind: 'reply', title: a.name, text: a.lastText || 'Mở phiên để xem kết quả và giao bước tiếp.', since: at, exact: completed, session: a, label: completed ? 'Đã kết thúc lượt' : 'Có phản hồi mới' });
