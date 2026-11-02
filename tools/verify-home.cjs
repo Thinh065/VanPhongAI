@@ -3,6 +3,7 @@
 // Dựng dự án giả trong work/, mở cổng thử tự chọn, không đọc ~/.codex hay 9Router thật, rồi dừng tiến trình.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), net = require('node:net');
 const { fork } = require('node:child_process');
+const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..'), PUB = path.join(ROOT, 'public');
 const read = f => fs.readFileSync(path.join(PUB, f), 'utf8');
 const home = require(path.join(PUB, 'home.js'));
@@ -41,7 +42,68 @@ function staticChecks() {
   assert.ok(rail.includes("vp-rail:collapsed") && rail.includes('srail-collapse') && rail.includes("'srail-collapsed'"), 'thanh phiên phải có nút ẩn/hiện và nhớ lựa chọn');
   assert.ok(/body\.srail-collapsed \.srail\s*\{\s*display:\s*none/.test(railCss), 'thanh phiên đã ẩn phải display:none');
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(rail), 'session-rail.js không được dùng innerHTML');
+  for (const [name, text] of [['home.css', css], ['session-rail.css', railCss]]) {
+    assert.ok(!/font-size:\s*\d|font:\s*(?:400\s+|600\s+)?\d+px/.test(text), name + ' dùng cỡ chữ từ token');
+    assert.ok(!/font-weight:\s*(?!400\b|600\b)\d/.test(text), name + ' chỉ dùng độ đậm 400/600');
+    assert.match(text, /font-variant-numeric:\s*tabular-nums/, name + ' dùng số thẳng cột');
+  }
+  assert.match(js, /items\.slice\(0, 3\)/, 'Chờ bạn chỉ hiện ba mục');
+  assert.ok(!js.includes("el('span', 'cap-wave'") && !js.includes("el('div', 'merge'"), 'không lặp số thứ tự và tổng đã gộp');
   console.log('PASS static: id các khối, không innerHTML/eval/địa chỉ ngoài, mọi trang nạp glass.css, dock đủ mục.');
+}
+
+// DOM nhỏ chỉ mô phỏng các thao tác thanh phiên dùng; dữ liệu và localStorage hoàn toàn giả.
+async function railDom() {
+  class Node {
+    constructor(tag = '') { this.tagName = tag; this.className = ''; this.nodes = []; this.attributes = {}; this.style = { setProperty() {} }; this.dataset = {}; this.value = ''; }
+    get children() { return this.nodes.filter(n => n.tagName !== '#text'); }
+    get firstChild() { return this.nodes[0]; }
+    get textContent() { return this.text ?? this.nodes.map(n => n.textContent).join(''); }
+    set textContent(value) { this.nodes = []; this.text = String(value); }
+    append(...nodes) { this.text = undefined; this.nodes.push(...nodes); }
+    prepend(...nodes) { this.nodes.unshift(...nodes); }
+    replaceChildren(...nodes) { this.text = undefined; this.nodes = nodes; }
+    setAttribute(k, v) { this.attributes[k] = String(v); }
+    contains(n) { return this === n || this.nodes.some(c => c.contains(n)); }
+    addEventListener() {}
+    querySelector() { return null; }
+    focus() {}
+    get classList() { return { contains: c => this.className.split(' ').includes(c), toggle: (c, on) => { const classes = new Set(this.className.split(' ').filter(Boolean)); on ? classes.add(c) : classes.delete(c); this.className = [...classes].join(' '); } }; }
+  }
+  const all = n => [n, ...n.nodes.flatMap(all)], find = (n, c) => all(n).filter(x => x.className.split(' ').includes(c));
+  async function load(saved, narrow = false, brokenStorage = false) {
+    const body = new Node('body'), bar = new Node('nav'); bar.id = 'workspace-shell'; body.append(bar);
+    const mem = new Map(saved == null ? [] : [['vp-rail:collapsed', saved]]);
+    const storage = { getItem: k => { if (brokenStorage) throw Error('storage'); return mem.get(k) ?? null; }, setItem: (k, v) => mem.set(k, v) };
+    const now = Date.now(), session = { key: 's', sessionId: 'id-1', name: 'Phiên 1', project: 'Folder', folder: 'C:/fixture/Folder', platform: 'claude', lastActive: now - 60000, status: 'idle', subs: [{ id: 'sub-1', title: 'Tìm file', finished: true, at: now }] };
+    const item = { id: 'permission', kind: 'permission', label: 'Chờ duyệt quyền', since: now - 120000, session };
+    const doc = { body, documentElement: new Node('html'), getElementById: id => all(body).find(n => n.id === id), createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), createTextNode: text => { const n = new Node('#text'); n.textContent = text; return n; }, addEventListener() {} };
+    const attention = { gather: async () => ({ state: { sessions: [session], accounts: [{ id: 'claude', label: 'Claude', count: 1 }] }, runner: {} }), items: () => [item], readSeen: () => ({}) };
+    vm.runInNewContext(read('session-rail.js'), { document: doc, window: { VPAttention: attention }, localStorage: storage, matchMedia: () => ({ matches: narrow, addEventListener() {} }), MutationObserver: class { observe() {} }, addEventListener() {}, setInterval() {}, fetch: async () => ({ ok: true, json: async () => ({ events: [] }) }), AbortSignal, Date });
+    await new Promise(resolve => setImmediate(resolve));
+    return { body, mem, doc, button: find(body, 'srail-toggle')[0], rail: doc.getElementById('session-rail') };
+  }
+  const first = await load(null);
+  assert.ok(first.body.classList.contains('srail-collapsed'), 'chưa chọn ⇒ thu gọn');
+  assert.equal(first.rail.inert, true, 'thanh ẩn không nhận focus');
+  assert.equal(first.button.attributes['aria-label'], 'Hiện thanh phiên'); assert.equal(first.button.title, 'Hiện thanh phiên');
+  assert.equal(first.button.children[0].tagName, 'svg'); assert.equal(first.button.textContent, '1', 'nút chỉ có biểu tượng và số chờ');
+  first.button.onclick();
+  assert.equal(first.mem.get('vp-rail:collapsed'), '0'); assert.equal(first.button.attributes['aria-label'], 'Ẩn thanh phiên'); assert.equal(first.rail.inert, false);
+  const row = find(first.body, 'srail-item')[0];
+  assert.equal(row.children.length, 2, 'phiên chỉ có tên và một dòng phụ');
+  assert.equal(row.children[1].textContent, 'Chờ duyệt quyền · 2 phút');
+  assert.ok(row.title.includes('Claude') && row.title.includes('id-1'), 'nền tảng và mã phiên còn trong tooltip');
+  const folder = find(first.body, 'srail-folder-heading')[0]; assert.equal(folder.textContent, 'Folder'); assert.equal(folder.title, 'C:/fixture/Folder · 1 phiên');
+  assert.equal(find(first.body, 'srail-folder-path').length, 0);
+  const subs = find(first.body, 'srail-subtoggle')[0]; assert.equal(subs.textContent, '1'); assert.match(subs.title, /1 phiên con/);
+  subs.onclick(); assert.equal(find(first.body, 'srail-children').length, 1, 'vẫn mở được phiên con');
+  find(first.body, 'srail-collapse')[0].onclick(); assert.equal(first.mem.get('vp-rail:collapsed'), '1');
+  assert.equal((await load('0')).button.attributes['aria-expanded'], 'true', 'nhớ đã mở');
+  assert.equal((await load('1')).button.attributes['aria-expanded'], 'false', 'nhớ đã ẩn');
+  assert.equal((await load(null, false, true)).button.attributes['aria-expanded'], 'false', 'storage lỗi vẫn thu gọn');
+  const phone = await load('0', true); assert.equal(phone.button.attributes['aria-expanded'], 'false'); phone.button.onclick(); assert.equal(phone.button.attributes['aria-expanded'], 'true', 'máy hẹp vẫn mở ngăn kéo');
+  console.log('PASS rail DOM: mặc định/nhớ thu gọn, nút biểu tượng có nhãn, số chờ, hai dòng, tooltip folder, mở phiên con, storage lỗi và máy hẹp.');
 }
 
 function unit() {
@@ -86,6 +148,7 @@ function unit() {
   const hot = { accounts: [acc('Codex · .codex', { primaryPct: 95, primaryResetsAt: '2026-11-04T07:00:00Z', primaryWindowMin: 10080 })] };
   const f1 = home.finding({ usage: hot, runner, items, now: NOW });
   assert.equal(f1.tone, 'bad'); assert.match(f1.text, /95%/); assert.match(f1.text, /7 ngày/); assert.match(f1.text.replace(/\W+/g, ' '), /Codex 2106/);
+  assert.match(f1.summary, /gần hết hạn mức/); assert.doesNotMatch(f1.summary, /95%/); assert.match(f1.summary.replace(/\W+/g, ' '), /Codex 2106/);
   const f2 = home.finding({ usage: { accounts: [] }, runner, items, now: NOW }); assert.equal(f2.tone, 'warn'); assert.match(f2.text, /3 mục/); assert.match(f2.text, /Backend\/README\.md/);
   const f3 = home.finding({ usage: { accounts: [] }, runner: { tasks: [] }, items: [], now: NOW }); assert.equal(f3.tone, 'ok'); assert.match(f3.text, /Mọi thứ ổn/);
   const f4 = home.finding({ usage: { accounts: [] }, runner: { tasks: [] }, items: [], now: NOW, down: ['9Router'] }); assert.equal(f4.tone, 'warn'); assert.match(f4.text, /9Router không phản hồi/); assert.doesNotMatch(f4.text, /Mọi thứ ổn/);
@@ -135,4 +198,4 @@ async function http() {
   finally { const ended = new Promise(r => child.once('exit', r)); child.kill(); await ended; }
 }
 
-(async () => { try { staticChecks(); unit(); await http(); console.log('PASS verify-home'); } finally { fs.rmSync(scratch, { recursive: true, force: true }); } })().catch(e => { console.error(e); process.exitCode = 1; });
+(async () => { try { staticChecks(); unit(); await railDom(); await http(); console.log('PASS verify-home'); } finally { fs.rmSync(scratch, { recursive: true, force: true }); } })().catch(e => { console.error(e); process.exitCode = 1; });

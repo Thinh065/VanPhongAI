@@ -14,22 +14,25 @@
 <main class="stage">
   <header class="hero glass">
     <div class="hero-text">
-      <div class="title-line"><h1 id="project-name">Đang kết nối…</h1><span class="vp-chip vp-chip-idle" id="project-pill"></span></div>
+      <div class="title-line"><h1 id="project-name">Đang kết nối…</h1><span id="project-pill" hidden></span></div>
       <p class="finding" id="finding" role="status" aria-live="polite"></p>
-      <ul class="services" id="services" aria-label="Dịch vụ trên máy"></ul>
     </div>
     <div class="hero-actions">
-      <span class="stamp" id="stamp"></span>
       <a class="btn-primary" id="new-task" href="/harness.html">Giao việc mới</a>
     </div>
   </header>
+  <details class="home-details">
+    <summary>Chi tiết</summary>
+    <span class="stamp" id="stamp" role="status"></span>
+    <ul class="services" id="services" aria-label="Dịch vụ trên máy"></ul>
+  </details>
 
   <section class="kpis glass" aria-label="Hôm nay" id="kpis"></section>
 
   <section class="glass panel run" aria-labelledby="run-title">
     <div class="panel-head">
       <div><h2 id="run-title">Lượt gần nhất</h2><p class="sub" id="run-sub"></p></div>
-      <div class="legend" id="run-legend"></div>
+      <div class="legend" id="run-legend" hidden></div>
     </div>
     <div class="lanes" id="lanes"></div>
   </section>

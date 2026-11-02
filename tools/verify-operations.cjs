@@ -5,7 +5,9 @@ const { EventEmitter } = require('node:events');
 const { fork } = require('node:child_process');
 const { DesktopActions, sessionScript, harnessPrompt } = require('./desktop-actions.cjs');
 const attention = require('../public/session-attention');
-const ROOT = path.resolve(__dirname, '..'), tmp = fs.mkdtempSync(path.join(ROOT, 'work/operations-proof-'));
+const ROOT = path.resolve(__dirname, '..');
+fs.mkdirSync(path.join(ROOT, 'work'), { recursive: true });
+const tmp = fs.mkdtempSync(path.join(ROOT, 'work/operations-proof-'));
 const id1 = '11111111-1111-4111-8111-111111111111', id2 = '11111111-1111-4111-8111-222222222222', now = Date.now();
 const a = (id, extra = {}) => ({ key: 'x-' + id, sessionId: id, platform: 'codex', name: 'Tên trùng', status: 'idle', lastText: 'Phản hồi', lastUserAt: now - 10000, lastTextAt: now - 1000, ...extra });
 async function unit() {
