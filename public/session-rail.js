@@ -6,10 +6,17 @@
 (() => {
   if (document.getElementById('session-rail')) return;
   const A = () => window.VPAttention;
-  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) setText(n, text); return n; };
+  function setText(node, text) {
+    node.replaceChildren(...String(text).split(/(\d[\d.,:/%+\-]*)/).filter(Boolean).map(part => {
+      if (!/^\d/.test(part)) return document.createTextNode(part);
+      const n = document.createElement('span'); n.className = 'vp-num'; n.textContent = part; return n;
+    }));
+  }
   const norm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
   const age = t => { if (!t) return ''; const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 1 ? 'vừa xong' : m < 60 ? m + ' phút' : m < 48 * 60 ? Math.floor(m / 60) + ' giờ' : Math.floor(m / 1440) + ' ngày'; };
   const tool = s => s.platform === 'codex' ? 'Codex' : 'Claude';
+  const ls = () => { try { return localStorage; } catch { return null; } }; // trình duyệt chặn lưu trữ thì coi như chưa xem mục nào
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const getJson = async url => { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'Chưa đọc được.'); return d; };
   const post = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'Chưa thực hiện được.'); return d; };
@@ -60,7 +67,7 @@
     document.addEventListener('pointerdown', e => { if (!root.contains(e.target)) close(false); });
     return { root, button, close, setOptions(next, want) {
       options = next; const selected = next.find(o => o.value === want) || next[0]; if (!selected) return;
-      button.disabled = false; button.value = selected.value; value.textContent = selected.label; count.textContent = selected.count; button.title = selected.hint || selected.label; render();
+      button.disabled = false; button.value = selected.value; setText(value, selected.label); count.textContent = selected.count; button.title = selected.hint || selected.label; render();
     } };
   }
 
@@ -73,7 +80,8 @@
   // Hàng đầu: tên khối và nút ẩn thanh (giống thanh bên của các ứng dụng khác).
   const top = el('div', 'srail-top'), collapse = el('button', 'srail-collapse', 'Ẩn'); collapse.type = 'button'; collapse.title = 'Ẩn thanh phiên'; collapse.setAttribute('aria-label', 'Ẩn thanh phiên');
   top.append(el('span', 'srail-title', 'Phiên AI'), collapse);
-  head.append(top, accountPicker.root, folderPicker.root, search);
+  const filters = el('div', 'srail-filters'); filters.append(accountPicker.root, folderPicker.root, search);
+  head.append(top, filters);
   const list = el('div', 'srail-list');
   const foot = el('p', 'srail-foot', 'Đang đọc các phiên…');
   rail.append(head, list, foot);
@@ -81,9 +89,9 @@
   document.body.append(rail, pane);
   document.body.dataset.sessionRail = 'true';
 
-  // Máy rộng: nút "Phiên" trên thanh điều hướng ẩn/hiện thanh, lựa chọn được nhớ. Máy hẹp: thanh ẩn sẵn, nút mở ra như ngăn kéo.
+  // Chưa có lựa chọn: thu gọn. Máy hẹp luôn bắt đầu bằng ngăn kéo đóng.
   const narrow = matchMedia('(max-width: 1100px)');
-  const toggle = el('button', 'srail-toggle', 'Phiên'); toggle.type = 'button'; toggle.setAttribute('aria-controls', 'session-rail'); toggle.setAttribute('aria-expanded', 'true');
+  const toggle = el('button', 'srail-toggle'); toggle.type = 'button'; toggle.setAttribute('aria-controls', 'session-rail');
   const NS = 'http://www.w3.org/2000/svg', glyph = document.createElementNS(NS, 'svg'), frame = document.createElementNS(NS, 'rect'), divider = document.createElementNS(NS, 'path');
   glyph.setAttribute('viewBox', '0 0 20 20'); glyph.setAttribute('aria-hidden', 'true');
   for (const [k, v] of Object.entries({ x: 3, y: 4, width: 14, height: 12, rx: 2 })) frame.setAttribute(k, v);
@@ -91,14 +99,15 @@
   const badge = el('b', 'srail-toggle-n'); badge.hidden = true; toggle.append(badge);
   const placeToggle = () => { const bar = document.getElementById('workspace-shell'); if (bar && !bar.contains(toggle)) { const brand = bar.querySelector('.ws-brand'); brand ? brand.after(toggle) : bar.prepend(toggle); } };
   placeToggle(); new MutationObserver(placeToggle).observe(document.body, { childList: true });
-  let collapsed = store.get('vp-rail:collapsed') === '1';
+  let collapsed = store.get('vp-rail:collapsed') !== '0';
   const closePickers = () => { accountPicker.close(false); folderPicker.close(false); };
   // --ws-l: bề rộng thanh bên trái; trang 3D và các trang khác đọc nó để chừa chỗ.
   const offset = () => document.documentElement.style.setProperty('--ws-l', narrow.matches || collapsed ? '0px' : rail.offsetWidth + 'px');
   const sync = () => {
     document.body.classList.toggle('srail-collapsed', collapsed && !narrow.matches);
     const shown = narrow.matches ? document.body.classList.contains('srail-open') : !collapsed;
-    toggle.setAttribute('aria-expanded', String(shown)); toggle.title = shown ? 'Ẩn thanh phiên' : 'Hiện thanh phiên'; offset();
+    toggle.setAttribute('aria-expanded', String(shown)); toggle.title = shown ? 'Ẩn thanh phiên' : 'Hiện thanh phiên'; toggle.setAttribute('aria-label', toggle.title);
+    rail.inert = !shown; offset();
   };
   const setOpen = open => { document.body.classList.toggle('srail-open', open); if (!open) closePickers(); sync(); };
   const setCollapsed = c => { collapsed = c; store.set('vp-rail:collapsed', c ? '1' : '0'); if (c) closePickers(); sync(); };
@@ -119,7 +128,7 @@
     folderPicker.setOptions([{ value: 'all', label: 'Tất cả folder', count: rows.length }, ...[...folders.values()].sort((a, b) => a.label.localeCompare(b.label, 'vi') || a.value.localeCompare(b.value))], folder.value || store.get('vp-rail:folder') || 'all');
   }
   function groups() {
-    const items = A() ? A().items(state, runner, A().readSeen(A().SEEN_SCOPE, localStorage)) : [];
+    const items = A() ? A().items(state, runner, A().readSeen(A().SEEN_SCOPE, ls())) : [];
     const waiting = new Map(items.filter(i => i.session).map(i => [i.session.key, i]));
     if (window.VPDock) window.VPDock.setReviewCount(items.length);
     badge.hidden = !items.length; badge.textContent = items.length > 99 ? '99+' : String(items.length);
@@ -132,37 +141,39 @@
     if (!state) return;
     accounts();
     const { waiting, list: G } = groups();
-    const s = JSON.stringify([acc.value, folder.value, search.value, selected, [...open], G.map(([k, , r]) => [k, r.map(x => [x.key, x.name, x.project, x.folder, x.lastActive, waiting.get(x.key)?.label, (x.subs || []).length, (x.subs || []).filter(y => y.live).length])])]);
+    const s = JSON.stringify([acc.value, folder.value, search.value, selected, [...open], G.map(([k, , r]) => [k, r.map(x => [x.key, x.name, x.project, x.folder, x.lastActive, waiting.get(x.key)?.label, age(waiting.get(x.key)?.since || x.lastActive), (x.subs || []).length, (x.subs || []).filter(y => y.live).length])])]);
     if (s !== sig && !list.contains(document.activeElement)) {
       sig = s;
       const out = [];
       for (const [k, label, rows] of G) {
         if (!rows.length) continue;
         const gh = el('div', 'srail-group ' + k), gl = el('span', 'srail-group-label'); gl.append(el('i', 'srail-dot ' + k), document.createTextNode(label), el('b', null, String(rows.length))); gh.append(gl);
-        if (k === 'wait' && rows.some(x => ['reply', 'question'].includes(waiting.get(x.key)?.kind))) { const all = el('button', 'srail-allseen', 'Đã xem hết'); all.type = 'button'; all.title = 'Ẩn phản hồi và câu hỏi đang lọc; giữ yêu cầu duyệt quyền và yêu cầu nhập trực tiếp'; all.onclick = () => { try { A().markAllSeen(rows.map(x => waiting.get(x.key)), localStorage); dispatchEvent(new Event('vp-attention-change')); } catch {} }; gh.append(all); }
+        if (k === 'wait' && rows.some(x => ['reply', 'question'].includes(waiting.get(x.key)?.kind))) { const all = el('button', 'srail-allseen', 'Đã xem hết'); all.type = 'button'; all.title = 'Ẩn phản hồi và câu hỏi đang lọc; giữ yêu cầu duyệt quyền và yêu cầu nhập trực tiếp'; all.onclick = () => { try { A().markAllSeen(rows.map(x => waiting.get(x.key)), localStorage); dispatchEvent(new Event('vp-attention-change')); } catch { setText(foot, 'Trình duyệt chưa cho lưu mục đã xem.'); } }; gh.append(all); }
         out.push(gh);
         const folderLists = new Map();
         for (const x of rows) {
           const key = folderKey(x);
           if (!folderLists.has(key)) {
             const section = el('section', 'srail-folder-group'); section.dataset.folder = key;
-            const heading = el('div', 'srail-folder-heading'); heading.append(el('h3', null, x.project || 'Chưa rõ folder'), el('span', 'srail-folder-count', rows.filter(r => folderKey(r) === key).length));
-            const path = el('p', 'srail-folder-path', x.folder || 'Nhật ký chưa ghi đường dẫn'); path.title = x.folder || '';
-            const contents = el('div'); contents.setAttribute('role', 'list'); section.append(heading, path, contents); out.push(section); folderLists.set(key, contents);
+            const heading = el('div', 'srail-folder-heading'); heading.title = (x.folder || 'Nhật ký chưa ghi đường dẫn') + ' · ' + rows.filter(r => folderKey(r) === key).length + ' phiên'; heading.append(el('h3', null, x.project || 'Chưa rõ folder'));
+            const contents = el('div'); contents.setAttribute('role', 'list'); section.append(heading, contents); out.push(section); folderLists.set(key, contents);
           }
-          const wrap = el('div', 'srail-row'); wrap.setAttribute('role', 'listitem');
+          const wrap = el('div', 'srail-row ' + k + (x.sessionId === selected ? ' on' : '')); wrap.setAttribute('role', 'listitem');
           const b = el('button', 'srail-item' + (x.sessionId === selected ? ' on' : '')); b.type = 'button';
           b.setAttribute('aria-label', x.name + ' · ' + (x.folder || x.project || 'Chưa rõ folder') + ' · ' + tool(x));
-          const top = el('span', 'srail-name'); top.append(el('i', 'srail-dot ' + k), el('span', null, x.name));
-          b.append(top, el('span', 'srail-sub', tool(x) + ' · ' + age(x.lastActive)));
-          if (waiting.has(x.key)) b.append(el('span', 'srail-sub', waiting.get(x.key).label));
+          const wait = waiting.get(x.key), time = age(wait?.since || x.lastActive);
+          const top = el('span', 'srail-name'); top.append(el('span', null, x.name));
+          const av = el('span', 'srail-av ' + (x.platform === 'codex' ? 'codex' : 'claude'), (String(x.name || tool(x)).trim()[0] || '?').toUpperCase()); av.setAttribute('aria-hidden', 'true');
+          b.append(av, top, el('span', 'srail-sub', (wait ? wait.label : tool(x)) + (time ? ' · ' + time : '')));
+          b.title = [x.name, tool(x), x.sessionId, x.folder, x.lastText].filter(Boolean).join(' · ');
           if (x.sessionId === selected) b.setAttribute('aria-current', 'true');
           b.onclick = () => { selected = x.sessionId; store.set('vp-rail:selected', selected); sig = ''; draw(); detail(x, waiting.get(x.key)); if (narrow.matches) setOpen(false); };
           wrap.append(b);
           const subs = x.subs || [];
           if (subs.length) {
             const live = subs.filter(y => y.live).length, isOpen = open.has(x.key);
-            const t = el('button', 'srail-subtoggle', (isOpen ? '▾ ' : '▸ ') + subs.length + ' phiên con' + (live ? ' · ' + live + ' đang chạy' : '')); t.type = 'button'; t.setAttribute('aria-expanded', String(isOpen));
+            const t = el('button', 'srail-subtoggle', String(subs.length)); t.type = 'button'; t.setAttribute('aria-expanded', String(isOpen));
+            t.title = subs.length + ' phiên con' + (live ? ' · ' + live + ' đang chạy' : ''); t.setAttribute('aria-label', (isOpen ? 'Ẩn ' : 'Hiện ') + t.title);
             t.onclick = () => { isOpen ? open.delete(x.key) : open.add(x.key); sig = ''; draw(); };
             wrap.append(t);
             if (isOpen) { const ul = el('ul', 'srail-children'); for (const y of subs) { const li = el('li'); li.append(el('i', 'srail-dot ' + (y.live ? 'work' : 'idle')), el('span', null, y.title || 'Phiên con ' + y.id.slice(0, 6)), el('small', null, [y.type, y.model, y.live ? 'đang chạy' : y.finished ? 'xong' : '', age(y.at)].filter(Boolean).join(' · '))); ul.append(li); } wrap.append(ul); }
@@ -173,7 +184,7 @@
       list.replaceChildren(...(out.length ? out : [el('p', 'srail-empty', search.value ? 'Không có phiên khớp từ tìm.' : 'Chưa có phiên nào trong 24 giờ qua.')]));
     }
     const visible = G.flatMap(([, , rows]) => rows);
-    foot.textContent = lastErr || visible.length + ' phiên · ' + new Set(visible.map(folderKey)).size + ' folder · 24 giờ qua';
+    setText(foot, lastErr || visible.length + ' phiên · ' + new Set(visible.map(folderKey)).size + ' folder · 24 giờ qua');
     const cur = (state.sessions || []).find(x => x.sessionId === selected);
     if (!pane.hidden && cur) detail(cur, waiting.get(cur.key), true);
   }

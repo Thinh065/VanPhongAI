@@ -87,11 +87,12 @@
     const hot = realAccounts(usage).map(a => ({ a, q: quotaOf(a, now) })).filter(x => x.q.pct != null && x.q.pct >= 90).sort((x, y) => y.q.pct - x.q.pct)[0];
     if (hot) {
       const auto = runner && runner.autoChoice;
-      return { tone: 'bad', text: nbsp(hot.a.label) + ' đã dùng ' + hot.q.pct + '% hạn mức ' + hot.q.window + '. ' + (auto && auto.label ? 'Việc mới sẽ tự chạy bằng ' + nbsp(auto.label) + '.' : 'Hiện chưa có tài khoản dự phòng để tự chọn.') };
+      const next = auto && auto.label ? 'Việc mới sẽ tự chạy bằng ' + nbsp(auto.label) + '.' : 'Hiện chưa có tài khoản dự phòng để tự chọn.';
+      return { tone: 'bad', text: nbsp(hot.a.label) + ' đã dùng ' + hot.q.pct + '% hạn mức ' + hot.q.window + '. ' + next, summary: 'Tài khoản gần hết hạn mức. ' + next };
     }
     if (items.length) {
       const first = items[0];
-      return { tone: 'warn', text: items.length + ' mục đang chờ bạn; cũ nhất: ' + first.what + ' (chờ ' + ageText(first.since || now, now) + ').' };
+      return { tone: 'warn', text: items.length + ' mục đang chờ bạn; cũ nhất: ' + first.what + ' (chờ ' + ageText(first.since || now, now) + ').', summary: 'Có việc cần bạn xem trước khi tiếp tục.' };
     }
     // Một dịch vụ không phản hồi thì không được nói "mọi thứ ổn" ngay cạnh chấm đỏ của nó.
     if (down.length) return { tone: 'warn', text: down.join(', ') + ' không phản hồi; việc gửi qua đó sẽ lỗi cho tới khi bật lại.' };
@@ -123,9 +124,18 @@
 
   // ================= Phần giao diện (chỉ chạy trong trình duyệt) =================
   const $ = id => document.getElementById(id);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const SVG = 'http://www.w3.org/2000/svg';
-  const svg = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  function setText(node, text) {
+    node.replaceChildren(...String(text).split(/(\d[\d.,:/%+\-]*)/).filter(Boolean).map(part => {
+      if (!/^\d/.test(part)) return document.createTextNode(part);
+      const n = document.createElement('span'); n.className = 'vp-num'; n.textContent = part; return n;
+    }));
+  }
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) setText(e, text); return e; };
+  const showFinding = (text, tone, detail = text) => {
+    const node = $('finding'); node.className = 'finding ' + tone;
+    if (node.textContent !== text) setText(node, text);
+    node.title = detail;
+  };
   const get = url => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error(url + ' ' + r.status)));
   const STATUS = { merged: ['Đã gộp', 'done'], running: ['Đang làm', 'live'], checked: ['Đạt kiểm', 'done'], pending: ['Chờ', 'wait'], review: ['Chờ bạn duyệt', 'warn'], bad: ['Vướng', 'bad'] };
 
@@ -162,15 +172,12 @@
       const A = window.VPAttention, attention = A ? A.gather(get).catch(() => null) : Promise.resolve(null);
       const [ws, runner, usage, state] = await Promise.allSettled([get('/workspace/status'), get('/runner/status'), get('/accounts/usage'), get('/state')]).then(r => r.map(x => x.status === 'fulfilled' ? x.value : null));
       const now = Date.now();
-      if (!ws && !state) { $('stamp').textContent = 'Chưa lấy được dữ liệu, đang thử lại…'; return; }
+      if (!ws && !state) { showFinding('Chưa lấy được dữ liệu, đang thử lại…', 'warn'); return; }
       lastGood = now;
       const project = ws && ws.active, pname = project ? project.name : 'Văn phòng AI';
-      $('project-name').textContent = pname; document.title = 'Tổng quan · ' + pname + ' · Văn phòng AI';
-      $('stamp').textContent = 'Cập nhật ' + hhmm(now) + ':' + two(new Date(now).getSeconds());
-
-      const active = activeCount(state), pill = $('project-pill');
-      pill.className = 'vp-chip ' + (active ? 'vp-chip-live' : 'vp-chip-idle');
-      if (!pill.firstChild || pill.dataset.n !== String(active)) { pill.dataset.n = String(active); pill.replaceChildren(el('i'), document.createTextNode(active ? 'Đang chạy ' + active + ' thợ' : 'Rảnh')); }
+      setText($('project-name'), pname); document.title = 'Tổng quan · ' + pname + ' · Văn phòng AI';
+      setText($('stamp'), 'Cập nhật ' + hhmm(now) + ':' + two(new Date(now).getSeconds()));
+      const active = activeCount(state);
 
       // "Chờ bạn" dùng đúng nguồn của số đếm trên thanh điều hướng (mọi dự án trên máy); thiếu nguồn đó thì chỉ còn đề xuất và harness của dự án này.
       let items = reviewItems(runner, state, now, pname);
@@ -179,62 +186,60 @@
       if (d) lastAttention = d; else attention.then(x => { if (x) lastAttention = x; });
       if (lastAttention) items = attentionRows(A.items(lastAttention.state, lastAttention.runner, A.readSeen(A.SEEN_SCOPE, localStorage), now));
       const svcs = await services(runner, project);
-      paint('services', svcs, () => svcs.map(s => { const li = el('li', 'service'); li.append(el('i', s.state), el('span', null, s.text)); return li; }));
+      paint('services', svcs, () => svcs.map(s => el('li', 'service ' + s.state, s.text)));
       const f = finding({ usage, runner, items, now, down: svcs.filter(s => s.state === 'bad').map(s => s.name) });
-      const fe = $('finding'); fe.className = 'finding ' + f.tone; if (fe.textContent !== f.text) fe.textContent = f.text;
+      // Chi tiết định lượng nằm ở các khối bên dưới; tiêu đề chỉ nêu điều cần chú ý.
+      showFinding(f.summary || f.text, f.tone, f.text);
 
       const run = latestRun(state);
       paint('kpis', [active, items.length, tokensToday(usage), run && run.merged, run && run.total], () => [
         ['Thợ đang làm', String(active), active ? 'live' : 'plain', ''],
-        ['Chờ bạn', String(items.length), items.length ? 'warn' : 'plain', 'mọi dự án trên máy'],
-        ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'plain', 'không tính phần đọc lại từ bộ nhớ đệm'],
-        ['Đã gộp', run ? run.merged + '/' + run.total : '—', 'plain', run ? 'đầu việc của lượt mới nhất' : 'chưa có lượt harness'],
+        ['Chờ bạn', String(items.length), items.length ? 'warn' : 'plain', 'Toàn máy'],
+        ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'plain', 'Không tính bộ nhớ đệm'],
+        ['Đã gộp', run ? run.merged + '/' + run.total : '—', 'plain', run ? 'Lượt mới nhất' : 'Chưa có lượt'],
       ].map(([label, value, tone, note]) => { const b = el('div', 'kpi tone-' + tone); b.append(el('span', 'kpi-label', label), el('span', 'kpi-value', value)); if (note) b.append(el('span', 'kpi-note', note)); return b; }));
 
       $('run-title').textContent = run && run.running ? 'Lượt đang chạy' : 'Lượt gần nhất';
-      $('run-sub').textContent = run ? run.name + ' · ' + run.merged + ' đã gộp, ' + run.running + ' đang làm' + (run.needs ? ', ' + run.needs + ' chờ bạn' : '') : '';
-      paint('run-legend', 1, () => [['Đã gộp', 'done'], ['Đang làm', 'live'], ['Chờ', 'wait'], ['Cần xem', 'warn']].map(([k, cls]) => { const s = el('span', 'legend-item'); s.append(el('i', 'sw sw-' + cls), el('span', null, k)); return s; }));
+      setText($('run-sub'), run ? run.name : '');
+      $('run-sub').title = run ? run.merged + ' đã gộp · ' + run.running + ' đang làm · ' + run.needs + ' chờ bạn' : '';
       paint('lanes', run, () => {
         if (!run) return el('p', 'empty', 'Chưa có lượt harness nào cho dự án này.');
         const rows = run.lanes.map(lane => {
           const row = el('div', 'lane'), track = el('div', 'track');
           row.append(el('span', 'lane-name', 'Làn ' + nbsp(lane.name)), track);
-          lane.items.forEach((t, i) => {
+          lane.items.forEach(t => {
             const [label, cls] = STATUS[t.kind], cap = el('div', 'capsule cap-' + cls);
-            cap.append(el('span', 'cap-wave', 'Việc ' + (i + 1)), el('span', 'cap-title', t.title), el('span', 'cap-meta', t.text || label));
+            cap.append(el('span', 'cap-title', t.title), el('span', 'cap-meta', label));
             cap.title = t.title + ' · ' + (t.text || label);
-            track.append(cap); if (i < lane.items.length - 1) track.append(el('span', 'link-dot'));
+            track.append(cap);
           });
           return row;
         });
-        const merge = el('div', 'merge'); merge.append(el('b', null, run.merged + ' / ' + run.total), el('span', null, 'đầu việc đã vào nhánh tích hợp')); rows.push(merge);
         return rows;
       });
 
-      paint('queue', items.slice(0, 5).map(i => [i.kind, i.what, i.where, i.since, i.href]), () => {
+      paint('queue', items.slice(0, 3).map(i => [i.kind, i.what, i.where, i.since, i.href, ageText(i.since || now, now)]), () => {
         if (!items.length) return el('li', 'empty', 'Không có mục nào chờ bạn.');
-        return items.slice(0, 5).map(i => {
+        return items.slice(0, 3).map(i => {
           const li = el('li', 'q'), text = el('div', 'q-text');
           text.append(el('span', 'q-what', i.what), el('span', 'q-where', i.where + ' · chờ ' + ageText(i.since || now, now)));
-          const a = el('a', 'btn-soft', i.action); a.href = i.href; li.append(text, a); return li;
+          li.title = i.what + ' · ' + i.where;
+          const a = el('a', 'btn-soft', i.action); a.href = i.href; a.setAttribute('aria-label', i.action + ': ' + i.what); li.append(text, a); return li;
         });
       });
-      $('review-all').textContent = items.length > 5 ? 'Xem tất cả (' + items.length + ')' : 'Xem tất cả';
+      $('review-all').textContent = 'Xem tất cả';
 
       const accounts = realAccounts(usage);
-      paint('quota', accounts.map(a => [a.label, quotaOf(a, now).pct, quotaOf(a, now).resetsAt, a.today && a.today.requests]), () => {
+      paint('quota', accounts.map(a => [a.label, quotaOf(a, now), a.today && a.today.requests]), () => {
         if (!usage) return el('p', 'empty', 'Chưa lấy được số liệu tài khoản.');
         if (!accounts.length) return el('p', 'empty', 'Chưa có tài khoản nào.');
         return accounts.map(a => {
-          const q = quotaOf(a, now), pct = q.pct, bad = pct != null && pct >= 90, r = 30, c = 2 * Math.PI * r;
-          const s = svg('svg', { viewBox: '0 0 72 72', width: 72, height: 72, 'aria-hidden': 'true' });
-          s.append(svg('circle', { cx: 36, cy: 36, r, class: 'ring-bg' }));
-          if (pct != null) s.append(svg('circle', { cx: 36, cy: 36, r, class: 'ring ' + (bad ? 'ring-bad' : 'ring-ok'), 'stroke-dasharray': (c * Math.min(100, pct) / 100).toFixed(1) + ' ' + c.toFixed(1), transform: 'rotate(-90 36 36)' }));
-          const ring = el('div', 'gauge-ring'); ring.append(s, el('span', 'gauge-pct' + (bad ? ' bad' : ''), pct == null ? '—' : pct + '%'));
+          const q = quotaOf(a, now), pct = q.pct, bad = pct != null && pct >= 90;
+          const ring = el('span', 'gauge-pct' + (bad ? ' bad' : ''), pct == null ? '—' : pct + '%');
           const req = a.today && a.today.requests ? a.today.requests + ' lượt hôm nay' : 'Chưa dùng hôm nay';
-          const note = pct != null ? 'Hạn mức ' + q.window + (q.resetsAt ? ' · đặt lại ' + resetText(q.resetsAt) : '') : q.stale ? 'Số liệu cũ, chờ lần dùng tiếp theo · ' + req : 'Chưa có số liệu hạn mức · ' + req;
+          const note = pct != null ? q.window + (q.resetsAt ? ' · đặt lại ' + resetText(q.resetsAt) : '') : q.stale ? 'Chờ số liệu mới' : 'Chưa có hạn mức';
           const text = el('div', 'gauge-text'); text.append(el('b', null, nbsp(a.label)), el('span', null, note));
-          const g = el('div', 'gauge'); g.append(ring, text); g.setAttribute('role', 'group'); g.setAttribute('aria-label', a.label + (pct == null ? ', chưa có số liệu' : ', đã dùng ' + pct + '%'));
+          const g = el('div', 'gauge'); g.append(text, ring); g.title = note + ' · ' + req; g.setAttribute('role', 'group'); g.setAttribute('aria-label', a.label + (pct == null ? ', chưa có số liệu' : ', đã dùng ' + pct + '%'));
           return g;
         });
       });
@@ -246,11 +251,11 @@
           const li = el('li', 'feed-row'), body = el('div', 'feed-body'), top = el('div', 'feed-top');
           top.append(el('b', null, r.who), el('span', 'feed-time', hhmm(r.at)));
           body.append(top, el('span', 'feed-what', r.what));
-          li.append(el('i', 'feed-dot dot-' + r.tone), body); return li;
+          li.title = r.who + ' · ' + r.what; li.append(body); return li;
         });
       });
     } catch (e) {
-      $('stamp').textContent = 'Lỗi khi làm mới: ' + clip(e && e.message, 60);
+      showFinding('Lỗi khi làm mới: ' + clip(e && e.message, 60), 'warn');
     } finally { busy = false; }
   }
   refresh(); setInterval(refresh, 6000);
