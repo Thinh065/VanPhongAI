@@ -17,6 +17,10 @@ const { EnvironmentChecks } = require('./lib/environment-checks');
 const environment = new EnvironmentChecks(STORE);
 const { BackendChecks } = require('./lib/backend-checks');
 const accountUsage = require('./lib/account-usage');
+const { liveAccount } = require('./lib/codex-live');
+// Hạn mức trực tiếp: chỉ hỏi thư mục Codex có file đăng nhập (chỉ kiểm tồn tại, không mở); Codex CLI tự đọc đăng nhập của nó.
+const liveQuota=home=>{if(process.env.VP_LIVE_QUOTA==='0')return Promise.resolve(null); // bài kiểm thử tắt để không gọi Codex thật
+ let binary=null;try{binary=require('./lib/agent-runner').executable();}catch{}return fs.existsSync(path.join(home,'auth.json'))?liveAccount(home,{binary,timeoutMs:10000}):Promise.resolve(null);};
 const backend = new BackendChecks(STORE);
 const { recordCheck, readCheckHistory, readCheckDetail, exportCheckReport } = require('./lib/check-history');
 const selectionFile=path.join(STORE,'selection.json'),visitsFile=path.join(STORE,'visits.jsonl');
@@ -70,9 +74,13 @@ function machineState(){
    if(i>0&&!fs.existsSync(path.join(a.home,'sessions')))return {sessions:[],sessionAsks:[]}; // tài khoản chưa có phiên tương tác nào
    const w=await machineWorker(a,i===0),r=await fetch('http://127.0.0.1:'+w.port+'/state',{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Chưa đọc được nhật ký các phiên.');return r.json();
   }));
+  // Hai thư mục Codex đăng nhập cùng một email là một tài khoản: dùng chung mã và nhãn theo email (Codex tự trả email; email chỉ hiện dạng che).
+  const who=await Promise.all(accounts.map(a=>liveQuota(a.home).catch(()=>null))),ids=new Map();
+  accounts.forEach((a,i)=>{const e=who[i]&&who[i].email&&who[i].email.toLowerCase();if(!e)return;if(!ids.has(e))ids.set(e,{id:a.id,label:'Codex · '+accountUsage.displayEmail(who[i].email)});a.id=ids.get(e).id;a.label=ids.get(e).label;});
   const sessions=[],sessionAsks=[],events=[];
   parts.forEach((s,i)=>{for(const x of s.sessions||[])sessions.push({...x,account:x.platform==='claude'?'claude':accounts[i].id});sessionAsks.push(...(s.sessionAsks||[]));events.push(...(s.events||[]));});
-  const list=[{id:'claude',label:'Claude'},...accounts.map(a=>({id:a.id,label:a.label}))].map(a=>({...a,count:sessions.filter(x=>x.account===a.id).length}));
+  const uniq=[...new Map(accounts.map(a=>[a.id,{id:a.id,label:a.label}])).values()];
+  const list=[{id:'claude',label:'Claude'},...uniq].map(a=>({...a,count:sessions.filter(x=>x.account===a.id).length}));
   return {now:parts[0]?.now||Date.now(),sessions,sessionAsks,events,accounts:list};
  })();
  machineCache={at:Date.now(),promise};promise.catch(()=>{if(machineCache.promise===promise)machineCache={at:0,promise:null};});
@@ -212,7 +220,7 @@ async function handle(req,res){
  if(url.pathname.startsWith('/runner/'))return json(res,404,{error:'Không có chức năng này.'});
  if(url.pathname==='/accounts/usage'&&req.method==='GET'){
   // Chỉ đọc số liệu token; không cần chọn dự án. Không trả token đăng nhập, đường dẫn đầy đủ hay nội dung hội thoại.
-  try{return json(res,200,await accountUsage.collect({store:STORE,configProfiles:base.modelProfiles}));}
+  try{return json(res,200,await accountUsage.collect({store:STORE,configProfiles:base.modelProfiles,live:liveQuota}));}
   catch{return json(res,500,{error:'Chưa tổng hợp được lượng token của các tài khoản. Thử lại sau.'});}
  }
  if(url.pathname==='/attention/state'&&req.method==='GET'){

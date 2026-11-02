@@ -125,17 +125,31 @@ async function unit() {
   const bad = path.join(scratch, 'bad'); write(path.join(bad, '9router', 'db', 'data.sqlite'), 'day khong phai la sqlite '.repeat(200));
   const broken = await collect({ store: fx.store, configProfiles: [], appData: bad, home: fx.home, now: NOW, cacheMs: 0 });
   assert.ok(broken.notes.some(n => /9Router/.test(n))); assert.ok(!JSON.stringify(broken).includes(scratch));
+  // Hạn mức trực tiếp (hàm giả thay cho codex app-server): hai thư mục Codex cùng email với kết nối conn-a của 9Router ⇒ một thẻ.
+  const liveStub = async dir => ({ email: 'trinh.test@gmail.com', plan: 'plus', resetCredits: 2, limitReached: false, quota: { primaryPct: 56, primaryResetsAt: new Date(NOW + D).toISOString(), primaryWindowMin: 10080, secondaryPct: null, secondaryResetsAt: null, secondaryWindowMin: null, observedAt: new Date(NOW).toISOString(), live: true } });
+  const merged = await collect({ store: fx.store, configProfiles: fx.profiles, appData: fx.appData, home: fx.home, now: NOW, cacheMs: 0, live: liveStub });
+  const one = merged.accounts.filter(x => x.label === 'tr…test@gmail.com');
+  assert.equal(one.length, 1, 'mọi nguồn cùng email gộp thành một thẻ'); assert.equal(one[0].kind, 'account');
+  assert.deepEqual(one[0].channels, ['Codex CLI · .codex', 'Codex CLI · .codex-lan2', '9Router']);
+  assert.equal(one[0].quota.primaryPct, 56); assert.equal(one[0].quota.live, true); assert.equal(one[0].plan, 'plus'); assert.equal(one[0].resetCredits, 2);
+  assert.equal(one[0].total.requests, pick(r, 'Codex · .codex').total.requests + pick(r, 'Codex · .codex-lan2').total.requests + pick(r, 'codex · tr***@gmail.com').total.requests, 'tổng = cộng các nguồn');
+  assert.ok(!merged.accounts.some(x => x.label === 'Codex · .codex' || x.label === 'codex · tr***@gmail.com'), 'không còn thẻ rời của tài khoản đã gộp');
+  assert.deepEqual(merged.accounts.find(x => x.label === 'b…@example.org')?.channels, ['9Router'], 'kết nối email khác vẫn là thẻ riêng, nhãn theo email');
+  assert.ok(merged.notes.some(n => /đang đăng nhập cùng tài khoản/.test(n)), 'báo hai thư mục cùng tài khoản');
+  assert.ok(!JSON.stringify(merged).includes('trinh.test'), 'không lộ email gốc');
+  const dead = await collect({ store: fx.store, configProfiles: fx.profiles, appData: fx.appData, home: fx.home, now: NOW, cacheMs: 0, live: async () => null });
+  assert.equal(pick(dead, 'Codex · .codex').kind, 'codex-cli', 'Codex không trả lời ⇒ giữ thẻ cũ, số từ nhật ký');
   // Không có gì cả: vẫn trả khung hợp lệ.
   const empty = await collect({ store: path.join(scratch, 'trong'), configProfiles: [], appData: path.join(scratch, 'trong'), home: path.join(scratch, 'trong'), now: NOW, cacheMs: 0 });
   assert.deepEqual(empty.accounts, []); assert.ok(Array.isArray(empty.notes));
-  console.log('PASS unit: số liệu hôm nay/7 ngày/tổng theo từng tài khoản, email che, SQL chỉ cột đếm, không lộ dấu hiệu/đường dẫn, thiếu hoặc hỏng DB ⇒ ghi chú.');
+  console.log('PASS unit: gộp theo email với hạn mức trực tiếp, số liệu hôm nay/7 ngày/tổng theo từng tài khoản, email che, SQL chỉ cột đếm, không lộ dấu hiệu/đường dẫn, thiếu hoặc hỏng DB ⇒ ghi chú.');
 }
 
 async function http() {
   const live = build(path.join(scratch, 'live'), Date.now() - 60000), cfg = path.join(scratch, 'live', 'config.json');
   const probe = net.createServer(); await new Promise((r, j) => probe.once('error', j).listen(0, '127.0.0.1', r)); const port = probe.address().port; await new Promise(r => probe.close(r));
   write(cfg, JSON.stringify({ port, dataDir: path.join(scratch, 'live', 'data'), ownerName: 'Fixture', modelProfiles: live.profiles }));
-  const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, USERPROFILE: live.home, HOME: live.home, APPDATA: live.appData, LOCALAPPDATA: path.join(live.root, 'local'), TEMP: process.env.TEMP, TMP: process.env.TMP, VP_CONFIG_FILE: cfg, PORT: String(port) };
+  const env = { VP_LIVE_QUOTA: '0', PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, USERPROFILE: live.home, HOME: live.home, APPDATA: live.appData, LOCALAPPDATA: path.join(live.root, 'local'), TEMP: process.env.TEMP, TMP: process.env.TMP, VP_CONFIG_FILE: cfg, PORT: String(port) };
   let output = ''; const child = fork(path.join(ROOT, 'server.js'), [], { env, execArgv: [], windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   child.stdout.on('data', c => output = (output + c).slice(-3000)); child.stderr.on('data', c => output = (output + c).slice(-3000));
   const get = (route, headers = {}) => fetch('http://127.0.0.1:' + port + route, { headers, signal: AbortSignal.timeout(8000) });

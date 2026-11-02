@@ -142,7 +142,7 @@ Bài kiểm thử khẳng định: năm phiên "Guardian review" (hai gần, ba 
 
 Chạy `node <gốc>/tools/verify-account-usage.cjs` (dữ liệu giả trong `work/`: SQLite 9Router giả, hai home Codex, runs và harness giả; có bài HTTP kiểm `/accounts/usage` 200 và Origin lạ ⇒ 403), rồi hồi quy verify-projects, verify-proposal-api, verify-model-router.
 
-`lib/account-usage.js` chỉ đọc. Giữ bất biến: SELECT liệt kê cột, không `SELECT *`, không chọn `data`/`apiKey`/`meta`; không đọc `auth.json`; không trả đường dẫn đầy đủ, email chưa che, token hay nội dung hội thoại; thiếu hoặc hỏng DB 9Router thì thêm `notes`, không ném lỗi. Bài kiểm thử khẳng định ba chuỗi đánh dấu (token đăng nhập, apiKey, auth.json) không xuất hiện trong JSON. Trang `public/taikhoan.js` chỉ dùng textContent/createElement. Lượt qua router đã nằm trong số 9Router nên mục "lượt của văn phòng" mang cờ `overlap` và không cộng vào tổng.
+`lib/account-usage.js` chỉ đọc (hạn mức trực tiếp qua `lib/codex-live.js` là `codex app-server` tự đọc đăng nhập; tham số `live` của `collect`). Giữ bất biến: email từ Codex hoặc 9Router chỉ dùng để ghép thẻ trong máy chủ, ra ngoài chỉ ở dạng `displayEmail`/`maskEmail`; SELECT liệt kê cột, không `SELECT *`, không chọn `data`/`apiKey`/`meta`; không đọc `auth.json`; không trả đường dẫn đầy đủ, email chưa che, token hay nội dung hội thoại; thiếu hoặc hỏng DB 9Router thì thêm `notes`, không ném lỗi. Bài kiểm thử khẳng định ba chuỗi đánh dấu (token đăng nhập, apiKey, auth.json) không xuất hiện trong JSON. Trang `public/taikhoan.js` chỉ dùng textContent/createElement. Lượt qua router đã nằm trong số 9Router nên mục "lượt của văn phòng" mang cờ `overlap` và không cộng vào tổng.
 
 ## Khi sửa thợ harness hiện như nhân sự
 
