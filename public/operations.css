@@ -5,3 +5,5 @@
 .ops-check input{accent-color:var(--live)}
 .ops-folder-row:hover,.ops-dismiss:hover,#peek-list .peek-row:hover{background:var(--glass)}
 @media(max-width:900px){.ops-grid{grid-template-columns:1fr}.ops{padding:24px 20px}.ops-head{flex-wrap:wrap}.ops-panel-head,.ops-row{padding:16px}.ops-row-top{flex-wrap:wrap}#attention-peek{width:260px;max-height:34vh}#attention-peek .peek-row:nth-child(n+2){display:none}}@media(max-width:560px){.ops-head{gap:12px}.ops-form{padding:16px}.ops-folder{flex-wrap:wrap}.ops-folder input{flex-basis:100%}.ops-toolbar select{flex:1}.ops-row-top{display:grid;gap:4px}#attention-peek{left:20px;right:20px;bottom:52px;width:auto;padding:12px 14px;max-height:24vh}#attention-peek h2{margin-bottom:4px}#attention-peek>a{margin-top:4px}.ops-actions button,.ops-actions a{min-height:44px}}
+
+.ops-path{font-size:12px;line-height:1.5;color:var(--faint);overflow-wrap:anywhere;user-select:all;margin:5px 0 8px}

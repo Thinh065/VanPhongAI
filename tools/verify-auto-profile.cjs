@@ -42,6 +42,8 @@ const cases = [
   ['chưa biết đứng sau số liệu dưới 50%', [A, B], sig({ quota: { 'codex-a': q(5, 45) } }), 'codex-a', [/45%/]],
   ['chưa biết đứng trước số liệu từ 50%', [A, B], sig({ quota: { 'codex-a': q(5, 50) } }), 'codex-b', [/chưa có số liệu/]],
   ['chỉ một ứng viên dùng được', [A, B], sig({ hasAuth: { 'codex-b': true } }), 'codex-b', [/chưa đăng nhập hoặc không dùng được/]],
+  ['cùng tài khoản ⇒ không luân phiên theo token', [A, B], sig({ account: { 'codex-a': 'same', 'codex-b': 'same' }, quota: { 'codex-a': q(5, 20), 'codex-b': q(5, 20) }, tokens: { 'codex-a': 9999, 'codex-b': 0 } }), 'codex-a', [/cùng tài khoản/]],
+  ['cùng tài khoản ⇒ không né hạn mức qua hồ sơ số cũ', [A, B, R], sig({ account: { 'codex-a': 'same', 'codex-b': 'same' }, quota: { 'codex-a': q(5, 95), 'codex-b': q(5, 10) }, router: { router: { ok: true } } }), 'router', [/gần hết hạn mức/]],
 ];
 for (const [name, profiles, signals, expected, patterns] of cases) {
   const out = chooseProfile(profiles, signals, NOW);
@@ -145,7 +147,21 @@ const profilesCfg = [{ id: 'codex-a', label: 'Codex · tài khoản 1 · gpt-6.1
   assert.equal(viaRouter.tasks(project)[0].status, 'completed');
   routerOk = false; await viaRouter.warmAuto(); const rc2 = viaRouter.status(project).autoChoice; assert.equal(rc2.profileId, 'codex-a'); assert.match(rc2.reason, /mọi tài khoản đều gần hết hạn mức/);
 
-  // 3e. Không lộ nội dung auth.json ở bất kỳ đâu; file task không chứa đường dẫn khóa hay marker.
+  // 3e. Hạn mức trực tiếp ưu tiên nhật ký, gộp email không phân biệt hoa/thường; lỗi thì lùi về log.
+  let liveFails = false, fallbackCalls = 0;
+  const liveRunner = make('store-live', { live: async home => { if (liveFails) throw Error('offline'); return home === homeA ? { email: 'Same@Example.invalid', quota: qn(5, 80) } : home === homeB ? { email: 'same@example.invalid', quota: qn(5, 10) } : null; }, quota: async home => { fallbackCalls++; return home === homeA ? qn(5, 1) : qn(5, 60); } });
+  await liveRunner.warmAuto();
+  assert.equal(liveRunner.status(project).autoChoice.profileId, 'codex-a', 'cùng email chỉ chọn đại diện đầu, dùng số trực tiếp cao nhất');
+  assert.match(liveRunner.status(project).autoChoice.reason, /80%/); assert.match(liveRunner.status(project).autoChoice.reason, /cùng tài khoản/);
+  assert.equal(fallbackCalls, 1, 'chỉ home mặc định thiếu số trực tiếp mới đọc log');
+  liveFails = true; await liveRunner.warmAuto(); assert.ok(fallbackCalls > 1); assert.match(liveRunner.status(project).autoChoice.reason, /60%/);
+  assert.match(liveRunner.status(project).autoChoice.reason, /cùng tài khoản/, 'mất kết nối không quên các hồ sơ đã biết cùng tài khoản');
+  assert.ok(!JSON.stringify(liveRunner.status(project)).toLowerCase().includes('same@example.invalid'));
+  assert.match(liveRunner.status(project).autoChoice.label, /s…@example.invalid/, 'tên hiển thị lấy email đã che, không dùng nhãn tài khoản cũ');
+  const opposite = make('store-live-precedence', { live: async home => ({ email: home === homeA ? 'a@example.invalid' : 'b@example.invalid', quota: home === homeA ? qn(5, 80) : qn(5, 10) }), quota: async () => { throw Error('không được gọi khi đã có quota trực tiếp'); } });
+  await opposite.warmAuto(); assert.equal(opposite.status(project).autoChoice.profileId, 'codex-b', 'hai tài khoản khác nhau xếp theo hạn mức trực tiếp');
+
+  // 3f. Không lộ nội dung auth.json ở bất kỳ đâu; file task không chứa đường dẫn khóa hay marker.
   const everything = JSON.stringify([status0, status1, health, quotaA, runner.tasks(project), flip.status(project), tieRunner.status(project), viaRouter.status(project)]);
   assert.ok(!everything.includes(MARK), 'nội dung auth.json lộ ra kết quả');
   assert.deepEqual(opened.filter(f => !f.startsWith(scratch) || !/auth.json$/.test(f)), []); assert.ok(!opened.some(f => f.startsWith(scratch)), 'auth.json bị mở để đọc: ' + opened.join(', '));

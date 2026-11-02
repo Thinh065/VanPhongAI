@@ -326,3 +326,49 @@ Kiểm chứng: verify-operations (tài khoản theo thư mục Codex, folder, p
 ## Hàng chờ "Cần bạn xử lý" bớt nhiễu — 02/11/2026
 
 Phản hồi / kết thúc lượt mà bạn chưa quay lại quá 6 giờ thì rời hàng chờ (`REPLY_MS` trong `public/session-attention.js`); câu đoán là "có thể đang chờ bạn" cũng vậy. Câu hỏi chắc chắn (`exact`), thợ harness cần xem và đề xuất chờ duyệt không hết hạn. Phiên vẫn còn trong nhóm Rảnh của thanh phiên và danh sách Từng phiên AI. Nút "Đã xem tất cả (n)" ở khung Việc đang chờ và "Đã xem hết" ở nhóm Chờ bạn của thanh phiên ẩn mọi câu hỏi và phản hồi đang hiện (chỉ trên trình duyệt này, `markAllSeen`), không ẩn harness hay đề xuất. Kiểm chứng: verify-operations.
+
+
+## 02/11/2026 — Tín hiệu cục bộ và hai tài khoản Codex
+
+Theo yêu cầu mới của chủ: dừng thử Harness, không sử dụng tài khoản Claude hiện có. Phiên thử Claude vừa mở đã được dừng; không có lượt Harness mới được tạo, kho Herness AI vẫn sạch. Việc đăng nhập tài khoản Codex còn lại do chủ tự hoàn tất trong trình duyệt. Xem `docs/DANG-NHAP-HAI-CODEX.md`.
+
+### Báo trạng thái trực tiếp
+
+`tools/hook-signal.cjs` nhận JSON của hook rồi ghi thêm vào `workspaces/_signals/claude.jsonl` hoặc `codex.jsonl`. Không gọi mạng/model, không quyết định duyệt quyền, không lưu prompt hay câu trả lời. Message là câu cố định để tránh lọt bí mật. Đầu vào tối đa 128 KiB; stdin chưa kết thúc sau 150 ms thì thoát 0 để không chặn phiên. Lỗi ghi/JSON cũng thoát 0, không stdout/stderr.
+
+`lib/session-signals.js` chỉ đọc tối đa 1 MiB đuôi mỗi file, bỏ dòng hỏng, tín hiệu quá 24 giờ/tương lai và liên kết. Chỉ ghép vào phiên đã tìm được trong nhật ký, khớp cả toàn bộ ID, nền tảng và folder. `/attention/state` không tạo phiên từ tín hiệu. Tín hiệu mới hơn lượt nhập/phản hồi/hoàn tất mới nhất được dùng trong `VPAttention.items()`: cần quyền đứng đầu, tiếp theo chờ nhập, rồi những việc khác và phản hồi. Đã xem tất cả giữ nguyên yêu cầu quyền/chờ nhập trực tiếp. Một tín hiệu đã xem không tái xuất dưới dạng câu đoán trùng.
+
+Codex `notify` theo tài liệu hiện chỉ có `agent-turn-complete`. Không coi `approval-requested` của TUI là sự kiện notify và không khẳng định bắt đủ duyệt quyền Codex. Với Claude, chỉ Notification loại permission_prompt mới là Cần duyệt quyền; idle_prompt/elicitation/agent_needs_input là Chờ nhập; auth_success và thông báo plugin bị bỏ qua. Stop báo xong; UserPromptSubmit/PostToolUse/PostToolUseFailure xóa trạng thái chờ trước đó. Claude hiện chỉ được kiểm bằng dữ liệu giả, chưa cài hook hay gọi tài khoản.
+
+Bật/tắt cho thư mục Codex đã khai báo (lệnh chạy từ gốc văn phòng):
+
+```powershell
+node tools/setup-signals.cjs status .codex-2
+node tools/setup-signals.cjs enable .codex-2
+node tools/setup-signals.cjs disable .codex-2
+```
+
+Công cụ thêm khối notify riêng ở đầu config.toml, sao lưu trước khi sửa, giữ BOM/CRLF và các phần cấu hình khác. Nếu đã có notify khác hoặc khối quản lý bị sửa, dừng và giữ nguyên. Hồ sơ .codex chính có notify của codex-computer-use.exe nên được giữ nguyên. Hồ sơ .codex-2 đã được bật; cần mở lại CLI để cấu hình có hiệu lực. Ứng dụng desktop/CLI không phát notify vẫn dựa trên nhật ký, không có cam kết thông báo trực tiếp.
+
+Nếu sau này chủ muốn bật Claude bằng tài khoản được phép dùng: gộp command `node "C:/Code/van-phong-ai/tools/hook-signal.cjs" claude` vào các hook Notification, Stop, UserPromptSubmit, PostToolUse, PostToolUseFailure trong settings.json; sao lưu trước và giữ mọi hook sẵn có. Không bật trong lượt này. Chỉ quan sát, không trả allow/deny, không bỏ qua cơ chế duyệt quyền.
+
+### Tự chọn Codex
+
+AgentRunner dùng cùng bộ hỏi hạn mức trực tiếp mà trang Tài khoản AI đang dùng; thiếu số trực tiếp thì lùi về nhật ký. Định danh email chỉ được băm để nhóm nội bộ, không xuất email gốc trong trạng thái/lý do. Những hồ sơ cùng tài khoản có một ứng viên đại diện, cộng token văn phòng và lấy mức sử dụng cao nhất để không dùng số cũ của hồ sơ khác né giới hạn. Khi mất kết nối, giữ nhóm tài khoản đã biết. `VP_LIVE_QUOTA=0` tiếp tục tắt hỏi Codex thật trong kiểm thử.
+
+### Kiểm chứng
+
+`verify-signals.cjs`, `verify-auto-profile.cjs`, `verify-operations.cjs`, `verify-runner.cjs`, `verify-model-router.cjs` kiểm bằng file/tiến trình/máy chủ giả. Các kiểm thử dùng socket cần quyền kết nối loopback của môi trường chạy. Không dùng tài khoản Claude, không chạy Harness thật hay gọi model trong các bài này.
+
+Xác nhận cuối lượt: chủ đã tự đăng nhập hai tài khoản khác nhau, `.codex` là …2106 (Plus), `.codex-2` là …2004 (Free). Đóng Terminal vẫn giữ đăng nhập. Đã đổi nhãn hồ sơ phụ thành tên chung, giữ nguyên ID hồ sơ để bảo toàn lịch sử; lý do Tự chọn dùng email đã che từ Codex. Văn phòng đã được khởi động lại, giữ dự án Herness AI. Kiểm tra trình duyệt thật đạt cho thứ tự nhãn, mở đúng ID bằng launcher giả, Đã xem không che quyền/chờ nhập, xóa quyền cũ khi chạy tiếp, không tràn ngang ở 1440/390 px; trang Tài khoản AI hiện hai email đã che khác nhau.
+
+
+## 02/11/2026 — Bộ lọc kính và nhóm phiên theo folder
+
+Thanh phiên thay select mặc định bằng hai menu kính cùng theme: Tài khoản và Folder. Chọn được bằng chuột hoặc phím mũi tên/Home/End/Enter/Space; Escape trả focus, Tab và bấm ra ngoài đóng menu. Menu đang dùng không bị mất focus khi tự làm mới. Bộ lọc được nhớ trong trình duyệt; folder khả dụng và số đếm dựa trên tài khoản đang chọn. Tìm phiên nhận cả đường dẫn.
+
+Giữ thứ tự Chờ bạn / Đang làm / Rảnh, trong mỗi trạng thái nhóm theo toàn bộ đường dẫn folder, không gộp hai folder chỉ vì trùng tên. Tiêu đề nhóm hiện tên, đường dẫn và số phiên; danh sách con Claude vẫn nằm dưới đúng phiên cha. Đã xem hết chỉ áp dụng cho các phiên đang lọc và vẫn giữ yêu cầu quyền/chờ nhập trực tiếp. Trang Cần bạn xử lý cũng hiện đường dẫn trên từng thẻ và tìm được theo đường dẫn. Các bộ lọc bên trái chỉ lọc thanh phiên, không thay đổi dự án đang chọn.
+
+Kiểm chứng: verify-operations và verify-home đạt; trình duyệt với dữ liệu giả kiểm menu, bàn phím, focus khi polling, lọc kết hợp và lưu qua tải lại, hai folder trùng tên, tìm bằng đường dẫn, số đếm, mở đúng toàn bộ mã phiên qua launcher giả, màn 1440/768/390 không tràn ngang. Không gọi model, không mở phiên Claude hay Harness thật.
+
+Đo giao diện cuối bằng inspector: 0 FAIL ở 1440/768/390 với các ngoại lệ theme kính và bóng của menu/ngăn kéo đã chọn. Ba cảnh báo còn lại thuộc nền màu/viền kính sẵn có và hai danh sách có độ dài khác nhau; giữ nguyên thay vì kéo giãn thẻ rỗng. Ảnh trước/sau và kiểm tra tương tác nằm trong `work/rail-refresh/` (dữ liệu thử, không vào git).

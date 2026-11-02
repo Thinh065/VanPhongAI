@@ -10,7 +10,6 @@ const configFile=process.env.VP_CONFIG_FILE||path.join(ROOT,'config.json');
 const STORE=path.join(path.dirname(configFile),'workspaces');
 fs.mkdirSync(STORE,{recursive:true});
 const { AgentRunner } = require('./lib/agent-runner');
-const runner = new AgentRunner(STORE,{profiles:base.modelProfiles});
 const { DesktopActions, programs } = require('./tools/desktop-actions.cjs');
 const desktop = new DesktopActions({root:ROOT});
 const { EnvironmentChecks } = require('./lib/environment-checks');
@@ -21,6 +20,8 @@ const { liveAccount } = require('./lib/codex-live');
 // Hạn mức trực tiếp: chỉ hỏi thư mục Codex có file đăng nhập (chỉ kiểm tồn tại, không mở); Codex CLI tự đọc đăng nhập của nó.
 const liveQuota=home=>{if(process.env.VP_LIVE_QUOTA==='0')return Promise.resolve(null); // bài kiểm thử tắt để không gọi Codex thật
  let binary=null;try{binary=require('./lib/agent-runner').executable();}catch{}return fs.existsSync(path.join(home,'auth.json'))?liveAccount(home,{binary,timeoutMs:10000}):Promise.resolve(null);};
+const runner = new AgentRunner(STORE,{profiles:base.modelProfiles,live:liveQuota});
+const { readSignals, withSignal } = require('./lib/session-signals');
 const backend = new BackendChecks(STORE);
 const { recordCheck, readCheckHistory, readCheckDetail, exportCheckReport } = require('./lib/check-history');
 const selectionFile=path.join(STORE,'selection.json'),visitsFile=path.join(STORE,'visits.jsonl');
@@ -225,8 +226,8 @@ async function handle(req,res){
  }
  if(url.pathname==='/attention/state'&&req.method==='GET'){
   // Phiên của mọi dự án trên máy (chỉ trên máy này, cho chủ văn phòng); không cần chọn dự án. Kèm folder đang làm và phiên con của Claude.
-  const s=await machineState();
-  const sessions=(s.sessions||[]).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,account:a.account,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,project:projectName(a.cwd),folder:a.cwd?String(a.cwd).replace(/^\\\\\?\\/,''):'',sub:a.sub||0,subs:a.subs||[]}));
+  const s=await machineState(),signals=readSignals(STORE);
+  const sessions=(s.sessions||[]).map(a=>withSignal(a,signals)).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,account:a.account,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,signal:a.signal||null,project:projectName(a.cwd),folder:a.cwd?String(a.cwd).replace(/^\\\\\?\\/,''):'',sub:a.sub||0,subs:a.subs||[]}));
   return json(res,200,{now:s.now,sessions,sessionAsks:s.sessionAsks||[],accounts:s.accounts});
  }
  if(url.pathname==='/attention/session'&&req.method==='GET'){

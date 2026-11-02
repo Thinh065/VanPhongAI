@@ -86,6 +86,14 @@ async function http() {
     assert.equal(machine.sessions.find(x => x.sessionId === id4)?.account, 'codex-1', 'second Codex home is its own account');
     const labels = Object.fromEntries((machine.accounts || []).map(a => [a.id, a.label])); assert.equal(labels['codex-1'], 'Codex · tài khoản B'); assert.equal(labels.claude, 'Claude');
     const main = machine.sessions.find(x => x.sessionId === id3); assert.ok(main, 'Claude session listed'); assert.equal(main.account, 'claude');
+    const signalDir = path.join(tmp, 'workspaces', '_signals'); fs.mkdirSync(signalDir, { recursive: true });
+    const signalAt = Date.now(); fs.writeFileSync(path.join(signalDir, 'codex.jsonl'), JSON.stringify({ t: signalAt, tool: 'codex', event: 'completed', sessionId: id2, cwd: elsewhere, message: 'PRIVATE_SIGNAL_MUST_NOT_LEAK' }) + '\n');
+    machine = await (await get('/attention/state')).json();
+    assert.equal(machine.sessions.find(x => x.sessionId === id2)?.signal?.event, 'completed', 'signal is attached without restarting worker');
+    assert.equal(machine.sessions.find(x => x.sessionId === id2)?.signal?.t, signalAt);
+    assert.ok(!JSON.stringify(machine).includes('PRIVATE_SIGNAL_MUST_NOT_LEAK'), 'raw signal content is not returned');
+    fs.appendFileSync(path.join(signalDir, 'codex.jsonl'), JSON.stringify({ t: signalAt + 1, tool: 'codex', event: 'completed', sessionId: id2, cwd: project }) + '\n');
+    machine = await (await get('/attention/state')).json(); assert.equal(machine.sessions.find(x => x.sessionId === id2)?.signal, null, 'a signal from a different folder cannot claim the session');
     assert.deepEqual(main.subs.map(x => [x.id, x.title, x.type, x.finished]), [['abc123', 'Tìm chỗ đọc phiên', 'Explore', true]], 'Claude sub-sessions under the main one');
     assert.equal((await post('/desktop/open-session', { scope: 'machine', platform: 'codex', sessionId: id1, requestId: 'machine-request-1234' })).status, 404, 'machine scope still needs a real session');
     assert.equal((await post('/desktop/open-session', {})).status, 409);

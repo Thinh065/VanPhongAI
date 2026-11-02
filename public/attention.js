@@ -31,10 +31,10 @@
       peek.replaceChildren(...items.slice(0, 3).map(i => { const a = el('a', 'peek-row', i.title); a.href = '/attention.html'; a.append(el('small', null, [i.session?.project, i.label, age(i.since)].filter(Boolean).join(' · '))); return a; }));
       document.querySelector('#attention-peek h2').textContent = 'Cần bạn xử lý · ' + items.length; return;
     }
-    const projects = new Set(items.map(i => i.session?.project).filter(Boolean));
-    $('attention-summary').textContent = items.length ? items.length + ' mục cần xem' + (projects.size ? ' ở ' + projects.size + ' dự án' : '') : 'Không có phiên nào đang chờ bạn.';
+    const folders = new Set(items.map(i => i.session?.folder || i.session?.project).filter(Boolean));
+    $('attention-summary').textContent = items.length ? items.length + ' mục cần xem' + (folders.size ? ' ở ' + folders.size + ' folder' : '') : 'Không có phiên nào đang chờ bạn.';
     const q = norm($('attention-search').value), kind = $('attention-filter').value;
-    const visible = items.filter(i => (kind === 'all' || i.kind === kind) && norm(i.title + ' ' + i.text + ' ' + (i.session?.project || '')).includes(q));
+    const visible = items.filter(i => (kind === 'all' || i.kind === kind) && norm(i.title + ' ' + i.text + ' ' + (i.session?.project || '') + ' ' + (i.session?.folder || '')).includes(q));
     $('attention-count').textContent = visible.length + ' mục';
     const clearable = visible.filter(i => i.kind === 'reply' || i.kind === 'question');
     $('attention-all-seen').hidden = !clearable.length; $('attention-all-seen').textContent = 'Đã xem tất cả (' + clearable.length + ')';
@@ -46,12 +46,14 @@
       if (i.session) actions.append(action(i.session));
       else if (i.href) { const a = el('a', 'btn-soft', i.kind === 'harness' ? 'Xem harness' : 'Xem đề xuất'); a.href = i.href; actions.append(a); }
       if (i.kind === 'reply' || i.kind === 'question') { const b = el('button', 'ops-dismiss', 'Đã xem'); b.type = 'button'; b.onclick = () => markSeen(seen, i.id, b); actions.append(b); }
-      li.append(top, el('div', 'ops-meta', [i.session?.project, i.session && tool(i.session), age(i.since), i.exact ? '' : 'suy từ nhật ký'].filter(Boolean).join(' · ')), el('p', null, i.text), actions); return li;
+      li.append(top, el('div', 'ops-meta', [i.session?.project, i.session && tool(i.session), age(i.since), i.exact ? '' : 'suy từ nhật ký'].filter(Boolean).join(' · ')));
+      if (i.session?.folder) li.append(el('div', 'ops-path', i.session.folder));
+      li.append(el('p', null, i.text), actions); return li;
     }) : [el('li', 'ops-empty', items.length ? 'Không có mục khớp bộ lọc.' : 'Mọi phiên đang làm việc hoặc đã được bạn xem.')]));
-    const sessions = (state.sessions || []).filter(a => norm(a.name + ' ' + a.lastText + ' ' + a.sessionId + ' ' + a.project).includes(q)).sort((a, b) => (b.status === 'active') - (a.status === 'active') || b.lastActive - a.lastActive);
+    const sessions = (state.sessions || []).filter(a => norm(a.name + ' ' + a.lastText + ' ' + a.sessionId + ' ' + a.project + ' ' + (a.folder || '')).includes(q)).sort((a, b) => (b.status === 'active') - (a.status === 'active') || b.lastActive - a.lastActive);
     $('session-count').textContent = sessions.length + ' phiên';
-    if (!$('session-list').contains(document.activeElement)) $('session-list').replaceChildren(...(sessions.length ? sessions.map(a => { const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'), actions = el('div', 'ops-actions'); top.append(el('strong', null, a.name), el('span', 'ops-state ' + (a.status === 'active' ? 'live' : ''), a.status === 'active' ? 'Đang làm' : 'Rảnh')); actions.append(action(a)); li.append(top, el('div', 'ops-meta', a.project + ' · ' + tool(a) + ' · ' + age(a.lastActive)), el('p', null, a.lastText || 'Chưa có trạng thái'), actions); return li; }) : [el('li', 'ops-empty', q ? 'Không có phiên khớp từ tìm.' : 'Chưa có phiên Claude hay Codex nào trong 24 giờ qua.')]));
-    $('attention-updated').textContent = error || 'Mọi dự án trên máy · đọc nhật ký lúc ' + new Date(lastDataAt).toLocaleTimeString('vi-VN') + '; yêu cầu duyệt quyền không ghi vào nhật ký sẽ không hiện ở đây.';
+    if (!$('session-list').contains(document.activeElement)) $('session-list').replaceChildren(...(sessions.length ? sessions.map(a => { const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'), actions = el('div', 'ops-actions'); top.append(el('strong', null, a.name), el('span', 'ops-state ' + (a.status === 'active' ? 'live' : ''), a.status === 'active' ? 'Đang làm' : 'Rảnh')); actions.append(action(a)); li.append(top, el('div', 'ops-meta', a.project + ' · ' + tool(a) + ' · ' + age(a.lastActive))); if (a.folder) li.append(el('div', 'ops-path', a.folder)); li.append(el('p', null, a.lastText || 'Chưa có trạng thái'), actions); return li; }) : [el('li', 'ops-empty', q ? 'Không có phiên khớp từ tìm.' : 'Chưa có phiên Claude hay Codex nào trong 24 giờ qua.')]));
+    $('attention-updated').textContent = error || 'Mọi dự án trên máy · cập nhật lúc ' + new Date(lastDataAt).toLocaleTimeString('vi-VN') + '. Thông báo trực tiếp cần được bật trước. Codex chỉ báo trực tiếp lúc xong lượt; yêu cầu duyệt quyền Codex vẫn có thể bị bỏ sót.';
   }
   async function refresh() { if (busy) return; busy = true; try { const d = await window.VPAttention.gather(api); state = d.state; runner = d.runner; lastDataAt = Date.now(); error = ''; draw(); } catch { error = 'Mất kết nối · dữ liệu dưới đây có thể đã cũ.'; if (page) $('attention-updated').textContent = error; if (peek) { signature = ''; peek.replaceChildren(el('p', null, error)); } } finally { busy = false; } }
   if (page) { $('attention-search').addEventListener('input', draw); $('attention-filter').addEventListener('change', draw); }
