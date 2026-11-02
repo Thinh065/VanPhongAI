@@ -72,14 +72,19 @@ async function railDom() {
     get classList() { return { contains: c => this.className.split(' ').includes(c), toggle: (c, on) => { const classes = new Set(this.className.split(' ').filter(Boolean)); on ? classes.add(c) : classes.delete(c); this.className = [...classes].join(' '); } }; }
   }
   const all = n => [n, ...n.nodes.flatMap(all)], find = (n, c) => all(n).filter(x => x.className.split(' ').includes(c));
-  async function load(saved, narrow = false, brokenStorage = false) {
+  async function load(saved, narrow = false, brokenStorage = false, automatic = false) {
     const body = new Node('body'), bar = new Node('nav'); bar.id = 'workspace-shell'; body.append(bar);
     const mem = new Map(saved == null ? [] : [['vp-rail:collapsed', saved]]);
     const storage = { getItem: k => { if (brokenStorage) throw Error('storage'); return mem.get(k) ?? null; }, setItem: (k, v) => mem.set(k, v) };
     const now = Date.now(), session = { key: 's', sessionId: 'id-1', name: 'Phiên 1', project: 'Folder', folder: 'C:/fixture/Folder', platform: 'claude', lastActive: now - 60000, status: 'idle', subs: [{ id: 'sub-1', title: 'Tìm file', finished: true, at: now }] };
     const item = { id: 'permission', kind: 'permission', label: 'Chờ duyệt quyền', since: now - 120000, session };
     const doc = { body, documentElement: new Node('html'), getElementById: id => all(body).find(n => n.id === id), createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), createTextNode: text => { const n = new Node('#text'); n.textContent = text; return n; }, addEventListener() {} };
-    const attention = { gather: async () => ({ state: { sessions: [session], accounts: [{ id: 'claude', label: 'Claude', count: 1 }] }, runner: {} }), items: () => [item], readSeen: () => ({}) };
+    const sessions = automatic ? [
+      { ...session, auto: true, completedAt: now - 1000 },
+      { ...session, key: 'busy', sessionId: 'busy-id', auto: true, status: 'active' },
+      { ...session, key: 'permission-auto', sessionId: 'permission-id', auto: true, signal: { t: now, event: 'permission' } }
+    ] : [session];
+    const attention = { gather: async () => ({ state: { sessions, accounts: [{ id: 'claude', label: 'Claude', count: sessions.length }] }, runner: {} }), items: automatic ? require('../public/session-attention').items : () => [item], readSeen: () => ({}) };
     vm.runInNewContext(read('session-rail.js'), { document: doc, window: { VPAttention: attention }, localStorage: storage, matchMedia: () => ({ matches: narrow, addEventListener() {} }), MutationObserver: class { observe() {} }, addEventListener() {}, setInterval() {}, fetch: async () => ({ ok: true, json: async () => ({ events: [] }) }), AbortSignal, Date });
     await new Promise(resolve => setImmediate(resolve));
     return { body, mem, doc, button: find(body, 'srail-toggle')[0], rail: doc.getElementById('session-rail') };
@@ -106,6 +111,12 @@ async function railDom() {
   assert.equal((await load('1')).button.attributes['aria-expanded'], 'false', 'nhớ đã ẩn');
   assert.equal((await load(null, false, true)).button.attributes['aria-expanded'], 'false', 'storage lỗi vẫn thu gọn');
   const phone = await load('0', true); assert.equal(phone.button.attributes['aria-expanded'], 'false'); phone.button.onclick(); assert.equal(phone.button.attributes['aria-expanded'], 'true', 'máy hẹp vẫn mở ngăn kéo');
+  const auto = await load('0', false, false, true), autoRows = find(auto.body, 'srail-row');
+  assert.equal(auto.button.textContent, '1', 'chỉ quyền cần duyệt vào số chờ');
+  assert.equal(autoRows.filter(n => n.className.split(' ').includes('wait')).length, 1);
+  assert.equal(autoRows.filter(n => n.className.split(' ').includes('work')).length, 1);
+  assert.equal(autoRows.filter(n => n.className.split(' ').includes('idle')).length, 1);
+  assert.ok(find(auto.body, 'srail-sub').every(n => n.textContent.includes('Tự động')), 'mọi phiên tự động có nhãn ở dòng phụ');
   console.log('PASS rail DOM: mặc định/nhớ thu gọn, nút biểu tượng có nhãn, số chờ, hai dòng, tooltip folder, mở phiên con, storage lỗi và máy hẹp.');
 }
 

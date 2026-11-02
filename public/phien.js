@@ -16,6 +16,7 @@
   // Folder chứa dự án, rút gọn: "C:\Code\van-phong-ai" → "C:/Code"; tên dự án đã đứng trước nên không lặp lại.
   const shortPath = f => { const p = String(f || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').filter(Boolean).slice(0, -1); return p.length > 2 ? '…/' + p.slice(-2).join('/') : p.join('/'); };
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const storage = () => { try { return localStorage; } catch { return null; } };
   const getJson = async url => { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'Chưa đọc được.'); return d; };
   const post = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'Chưa thực hiện được.'); return d; };
   const A = () => window.VPAttention;
@@ -27,12 +28,16 @@
   let state = null, runner = null, lastOk = 0, lastErr = '', busy = false;
   let tab = TABS.some(([k]) => k === store.get('vp-phien:tab')) ? store.get('vp-phien:tab') : 'all';
   let account = store.get('vp-phien:account') || 'all';
+  let showAuto = store.get('vp-phien:auto') !== '0';
+  const autoFilter = $('ph-auto');
+  autoFilter.setAttribute('aria-pressed', String(showAuto));
+  autoFilter.onclick = () => { showAuto = !showAuto; store.set('vp-phien:auto', showAuto ? '1' : '0'); autoFilter.setAttribute('aria-pressed', String(showAuto)); render(true); };
   let selected = null, paneTab = 'talk', listSig = '', paneSig = '', paneKey = '';
   let detail = { id: '', at: 0, data: null, err: '' };
 
   // ---- Dữ liệu ----
   function view() {
-    const items = A() && state ? A().items(state, runner, A().readSeen(A().SEEN_SCOPE, localStorage)) : [];
+    const items = A() && state ? A().items(state, runner, A().readSeen(A().SEEN_SCOPE, storage())) : [];
     const waiting = new Map();
     for (const i of items) if (i.session) { if (!waiting.has(i.session.key)) waiting.set(i.session.key, []); waiting.get(i.session.key).push(i); }
     if (window.VPDock) window.VPDock.setReviewCount(items.length);
@@ -40,7 +45,7 @@
     const accounts = state?.accounts || [];
     if (account !== 'all' && !accounts.some(a => a.id === account)) account = 'all';
     const q = norm(search.value.trim());
-    const base = sessions.filter(s => (account === 'all' || s.account === account) && (!q || norm([s.name, s.project, s.folder].join(' ')).includes(q)));
+    const base = sessions.filter(s => (showAuto || !s.auto) && (account === 'all' || s.account === account) && (!q || norm([s.name, s.project, s.folder].join(' ')).includes(q)));
     const kind = s => waiting.has(s.key) ? 'wait' : s.status === 'active' ? 'work' : 'idle';
     const counts = { all: base.length, wait: 0, work: 0, idle: 0 };
     for (const s of base) counts[kind(s)]++;
@@ -114,7 +119,7 @@
       const a = el('a', null, 'Mở trang Cần bạn xử lý'); a.href = '/attention.html';
       other.replaceChildren(el('span', null, v.loose.length + ' mục khác (Harness, đề xuất sửa mã) đang chờ bạn. '), a);
     }
-    const sig = JSON.stringify([tab, account, search.value, selected && selected.id, v.groups.map(([k, , r]) => [k, r.map(s => [s.key, s.name, s.project, s.folder, s.lastText, age(s.lastActive), s.account, (s.subs || []).length, (s.subs || []).filter(x => x.live).length, (v.waiting.get(s.key) || []).map(i => i.id)])])]);
+    const sig = JSON.stringify([tab, account, showAuto, search.value, selected && selected.id, v.groups.map(([k, , r]) => [k, r.map(s => [s.key, s.name, s.auto, s.project, s.folder, s.lastText, age(s.lastActive), s.account, (s.subs || []).length, (s.subs || []).filter(x => x.live).length, (v.waiting.get(s.key) || []).map(i => i.id)])])]);
     if (sig !== listSig && !user && frozen() && list.querySelector('.ph-row')) { patch(v); held = true; }
     else if (sig !== listSig) {
       listSig = sig; held = false;
@@ -150,7 +155,7 @@
     const dot = el('i', 'ph-dot ' + k); dot.setAttribute('aria-hidden', 'true');
     // Dòng phụ gọn: dự án · tài khoản · phiên con (nếu có). Đường dẫn đầy đủ nằm trong chú thích và khung chi tiết.
     const subs = s.subs || [], live = subs.filter(x => x.live).length;
-    const where = el('small', null, [s.project || 'Chưa rõ folder', accountLabel(s), subs.length ? (live ? live + ' phiên con đang chạy' : subs.length + ' phiên con') : ''].filter(Boolean).join(' · '));
+    const where = el('small', null, [s.project || 'Chưa rõ folder', accountLabel(s), s.auto ? 'Tự động' : '', subs.length ? (live ? live + ' phiên con đang chạy' : subs.length + ' phiên con') : ''].filter(Boolean).join(' · '));
     if (s.folder) where.title = s.folder;
     const who = el('span', 'ph-who'); who.append(el('b', null, s.name), where);
     const said = el('span', 'ph-said');

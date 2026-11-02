@@ -141,7 +141,7 @@
     if (!state) return;
     accounts();
     const { waiting, list: G } = groups();
-    const s = JSON.stringify([acc.value, folder.value, search.value, selected, [...open], G.map(([k, , r]) => [k, r.map(x => [x.key, x.name, x.project, x.folder, x.lastActive, waiting.get(x.key)?.label, age(waiting.get(x.key)?.since || x.lastActive), (x.subs || []).length, (x.subs || []).filter(y => y.live).length])])]);
+    const s = JSON.stringify([acc.value, folder.value, search.value, selected, [...open], G.map(([k, , r]) => [k, r.map(x => [x.key, x.name, x.auto, x.project, x.folder, x.lastActive, waiting.get(x.key)?.label, age(waiting.get(x.key)?.since || x.lastActive), (x.subs || []).length, (x.subs || []).filter(y => y.live).length])])]);
     if (s !== sig && !list.contains(document.activeElement)) {
       sig = s;
       const out = [];
@@ -164,7 +164,7 @@
           const wait = waiting.get(x.key), time = age(wait?.since || x.lastActive);
           const top = el('span', 'srail-name'); top.append(el('span', null, x.name));
           const av = el('span', 'srail-av ' + (x.platform === 'codex' ? 'codex' : 'claude'), (String(x.name || tool(x)).trim()[0] || '?').toUpperCase()); av.setAttribute('aria-hidden', 'true');
-          b.append(av, top, el('span', 'srail-sub', (wait ? wait.label : tool(x)) + (time ? ' · ' + time : '')));
+          b.append(av, top, el('span', 'srail-sub', (wait ? wait.label : tool(x)) + (x.auto ? ' · Tự động' : '') + (time ? ' · ' + time : '')));
           b.title = [x.name, tool(x), x.sessionId, x.folder, x.lastText].filter(Boolean).join(' · ');
           if (x.sessionId === selected) b.setAttribute('aria-current', 'true');
           b.onclick = () => { selected = x.sessionId; store.set('vp-rail:selected', selected); sig = ''; draw(); detail(x, waiting.get(x.key)); if (narrow.matches) setOpen(false); };
