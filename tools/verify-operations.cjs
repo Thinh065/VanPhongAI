@@ -1,0 +1,81 @@
+'use strict';
+// Fixture only. Native windows and model calls are never launched by this proof.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), net = require('node:net');
+const { EventEmitter } = require('node:events');
+const { fork } = require('node:child_process');
+const { DesktopActions, sessionScript, harnessPrompt } = require('./desktop-actions.cjs');
+const attention = require('../public/session-attention');
+const ROOT = path.resolve(__dirname, '..'), tmp = fs.mkdtempSync(path.join(ROOT, 'work/operations-proof-'));
+const id1 = '11111111-1111-4111-8111-111111111111', id2 = '11111111-1111-4111-8111-222222222222', now = Date.now();
+const a = (id, extra = {}) => ({ key: 'x-' + id, sessionId: id, platform: 'codex', name: 'Tên trùng', status: 'idle', lastText: 'Phản hồi', lastUserAt: now - 10000, lastTextAt: now - 1000, ...extra });
+async function unit() {
+  const s1 = a(id1), s2 = a(id2);
+  let items = attention.items({ sessions: [s1, s2] }, {}, {}, now);
+  assert.equal(items.length, 2); assert.notEqual(items[0].id, items[1].id); assert.notEqual(items[0].session.sessionId, items[1].session.sessionId);
+  assert.equal(attention.items({ sessions: [s1, s2] }, {}, { [items[0].id]: now }, now).length, 1);
+  const later = a(id1, { completedAt: now - 20000, lastUserAt: now - 500, lastTextAt: now - 1000 });
+  assert.equal(attention.items({ sessions: [later] }, {}, {}, now).length, 0, 'old completion cannot complete a new request');
+  assert.equal(attention.items({ sessions: [a(id1, { status: 'active' })] }, {}, {}, now).length, 0);
+  const questions = Array.from({ length: 20 }, (_, i) => ({ who: s1.key, since: now - i, text: 'Hỏi ' + i, exact: true, id: String(i) }));
+  assert.equal(attention.items({ sessions: [s1], sessionAsks: questions }, {}, {}, now).length, 20, 'all questions, no 14-row truncation');
+  items = attention.items({ sessions: [s1, s2], sessionAsks: [{ who: s1.key, text: 'Chọn?', since: now - 1000, exact: true }] }, {}, {}, now);
+  assert.equal(items[0].kind, 'question'); assert.equal(items.filter(i => i.kind === 'reply').length, 1);
+  const acknowledged = attention.items({ sessions: [s1, s2], sessionAsks: [{ who: s1.key, text: 'Chọn?', since: now - 1000, exact: true }] }, {}, { [items[0].id]: now }, now);
+  assert.equal(acknowledged.length, 1, 'acknowledged question must not reappear as a duplicate reply');
+  assert.equal(attention.readSeen('x', { getItem: () => '{bad' }).constructor, Object);
+  const hostile = "C:/a'; Write-Output 'MUST_NOT_RUN'; #";
+  const script = sessionScript({ path: hostile }, { sessionId: id1, platform: 'claude' }, 'C:/claude.ps1');
+  assert.ok(script.includes("'C:/a''; Write-Output ''MUST_NOT_RUN''; #'"));
+  assert.throws(() => sessionScript({ path: '.' }, { platform: 'claude', sessionId: 'id; bad' }), /Mã phiên/);
+  assert.ok(sessionScript({}, { sessionId: id1, platform: 'codex' }).includes('codex://threads/' + id1));
+  const home = path.join(tmp, 'home'), env = { ...process.env, APPDATA: home, LOCALAPPDATA: home };
+  for (const f of ['npm/claude.ps1', 'Microsoft/WindowsApps/wt.exe']) { fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true }); fs.writeFileSync(path.join(home, f), 'fake'); }
+  const launched = [], launch = (exe, args, opts) => { launched.push({ exe, args, opts }); const child = new EventEmitter(); child.kill = () => {}; setImmediate(() => child.emit('close', 0)); return child; };
+  const project = { id: 'p', path: hostile }, h = new DesktopActions({ env, launch, root: ROOT, git: (_exe, args) => ({ status: 0, stdout: args[0] === 'status' ? '' : 'main\n' }) });
+  const input = { requestId: 'request-123456789', goal: "Làm việc với '; Write-Output 'bad'", confirm: true };
+  if (process.platform === 'win32') {
+    await h.startHarness(project, input); await h.startHarness(project, input); assert.equal(launched.length, 1, 'duplicate request never opens two windows');
+    assert.equal(launched[0].opts.shell, false); assert.ok(!launched[0].args.some(a => a.includes(hostile)));
+    const encoded = launched[0].args.at(-1); assert.match(encoded, /^[A-Za-z0-9+/=]+$/);
+    const decoded = Buffer.from(encoded, 'base64').toString('utf16le'); assert.ok(decoded.includes("'C:/a''; Write-Output ''MUST_NOT_RUN''; #'"));
+    assert.ok(!decoded.includes('--dangerously-skip-permissions'));
+    await assert.rejects(h.startHarness(project, { ...input, goal: 'Changed goal' }), /thao tác khác/);
+  }
+  assert.throws(() => h.startHarness(project, { ...input, confirm: false }), /xác nhận/);
+  const dirty = new DesktopActions({ env, launch, git: () => ({ status: 0, stdout: ' M source.js' }) });
+  assert.throws(() => dirty.startHarness(project, input), /chưa commit/);
+  const prompt = harnessPrompt({ path: 'p' }, 'goal', ROOT, 'main', {}); assert.match(prompt, /DỪNG/); assert.match(prompt, /Không tạo một harness khác/);
+  console.log('PASS unit: distinct sessions, completion freshness, untruncated questions, acknowledgement, native argument quoting, duplicate opens, clean Git and explicit confirmation.');
+}
+async function http() {
+  const cfg = path.join(tmp, 'config.json'), project = path.join(tmp, 'project'), home = path.join(tmp, 'empty-home'); fs.mkdirSync(project); fs.mkdirSync(home);
+  // Một phiên Codex giả ở folder khác dự án đang chọn: trang Cần bạn xử lý (toàn máy) vẫn phải thấy nó.
+  const elsewhere = path.join(tmp, 'du-an-khac'), day = path.join(home, '.codex', 'sessions', '2026', '11', '02'); fs.mkdirSync(elsewhere); fs.mkdirSync(day, { recursive: true });
+  fs.writeFileSync(path.join(day, 'rollout-' + id2 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id2, cwd: elsewhere, timestamp: new Date().toISOString() } }) + '\n');
+  const probe = net.createServer(); await new Promise(r => probe.listen(0, '127.0.0.1', r)); const port = probe.address().port; await new Promise(r => probe.close(r));
+  fs.writeFileSync(cfg, JSON.stringify({ port, dataDir: path.join(tmp, 'data') }));
+  let out = ''; const child = fork(path.join(ROOT, 'server.js'), [], { env: { ...process.env, VP_CONFIG_FILE: cfg, PORT: String(port), USERPROFILE: home, HOME: home, APPDATA: home, LOCALAPPDATA: home }, execArgv: [], windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  child.stdout.on('data', c => out += c); child.stderr.on('data', () => {});
+  const base = 'http://127.0.0.1:' + port, get = route => fetch(base + route, { signal: AbortSignal.timeout(6000) });
+  const post = (route, body, headers = {}) => fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) });
+  try {
+    let ready = false; for (let i = 0; i < 60; i++) { try { if ((await get('/workspace/status')).ok) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 100)); } assert.ok(ready, out);
+    for (const route of ['/attention.html', '/harness.html', '/attention.js', '/harness.js', '/session-attention.js', '/operations.css']) assert.equal((await get(route)).status, 200, route);
+    let machine = { sessions: [] }; for (let i = 0; i < 50 && !machine.sessions.length; i++) { const r = await get('/attention/state'); assert.equal(r.status, 200, 'machine state needs no selected project'); machine = await r.json(); if (!machine.sessions.length) await new Promise(r => setTimeout(r, 200)); }
+    assert.ok(Array.isArray(machine.sessionAsks)); const other = machine.sessions.find(x => x.sessionId === id2);
+    assert.ok(other, 'session of another folder is listed'); assert.equal(other.project, 'du-an-khac'); assert.ok(!JSON.stringify(machine).includes(JSON.stringify(tmp).slice(1, -1)), 'no full paths leave the server'); assert.ok(machine.sessions.every(x => !('cwd' in x)));
+    assert.equal((await post('/desktop/open-session', { scope: 'machine', platform: 'codex', sessionId: id1, requestId: 'machine-request-1234' })).status, 404, 'machine scope still needs a real session');
+    assert.equal((await post('/desktop/open-session', {})).status, 409);
+    assert.equal((await post('/desktop/open-session', {}, { Origin: 'https://outside.invalid' })).status, 403);
+    assert.equal((await post('/desktop/open-session', {}, { 'Content-Type': 'text/plain' })).status, 415);
+    assert.equal((await post('/workspace/activate', { path: project })).status, 200);
+    const ws = await (await get('/workspace/status')).json(), input = { projectId: ws.active.id, generation: ws.generation, platform: 'codex', sessionId: id1, requestId: 'http-request-123456' };
+    assert.equal((await post('/desktop/open-session', input)).status, 404, 'cannot launch a foreign session');
+    assert.equal((await post('/desktop/open-session', { ...input, generation: 'stale' })).status, 409);
+    assert.equal((await post('/desktop/start-harness', { ...input, confirm: false, goal: 'A fixture harness request' })).status, 400);
+    const state = await (await get('/state')).json(); assert.ok(Array.isArray(state.sessions)); assert.ok(Array.isArray(state.sessionAsks));
+    await post('/workspace/leave', {});
+    console.log('PASS HTTP: machine-wide attention without a project (project names only, no paths), new pages, JSON/Origin boundaries, selected project/generation/session membership, no native launch, per-session state.');
+  } finally { if (child.exitCode === null) child.kill(); }
+}
+(async () => { await unit(); await http(); console.log('PASS operations (no real model or native app launched).'); })().catch(e => { console.error(e); process.exitCode = 1; });

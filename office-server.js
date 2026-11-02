@@ -98,6 +98,11 @@ function addAgent(platform, id, file, name, createdAt) {
   const a = blank({ key, id, platform, journal: platform + ":" + id, autoName: !(o && o.name), name: nm, title: mask((o && o.name) || name), aliases: [nm],
     role: (o && o.role) || (platform === "codex" ? "Kỹ sư Codex" : "Kỹ sư Claude Code"), room: roomOf((o && o.name) || name, platform, o), auto: true, createdAt: createdAt || now() });
   a.file = file;
+  // The original working folder is needed to resume Claude sessions in subfolders, and names the project in machine mode.
+  try {
+    const st = safeStat(file), prefix = readRange(file, 0, Math.min(st?.size || 0, 1048576)).toString('utf8');
+    for (const line of prefix.split('\n')) { let r; try { r = JSON.parse(line); } catch { continue; } const cwd = r.cwd || r.payload?.cwd; if (typeof cwd === 'string' && inProject(cwd)) { a.cwd = cwd; break; } }
+  } catch {}
   agents.push(a); byKey[key] = a; return a;
 }
 function setName(a, name) {
@@ -465,7 +470,7 @@ function askLine(text, re) {
   for (let i = parts.length - 1; i >= 0; i--) if (re.test(parts[i])) return clip(parts[i], 240);
   return clip(parts[parts.length - 1] || "", 240);
 }
-function ceoAsks(out, t) {
+function ceoAsks(out, t, limit = 14) {
   const items = [], seen = new Set();
   for (const r of canAnh) if (r.open) { items.push({ kind: "so", exact: true, who: r.who, whoLabel: r.whoLabel, since: r.since, text: r.text + (r.options ? " — " + r.options : ""), id: r.id, answered: !!(r.who && byKey[r.who] && byKey[r.who].lastUserAt > r.since) }); if (r.who) seen.add(r.who); }
   for (const s of out) { const a = byKey[s.key]; if (a && a.pendingAsk && t - a.pendingAsk.t < 24 * 3600000) { items.push({ kind: "hoi", exact: true, who: s.key, since: a.pendingAsk.t, text: a.pendingAsk.text }); seen.add(s.key); } }
@@ -479,7 +484,7 @@ function ceoAsks(out, t) {
       items.push({ kind: "stop", guess: true, who: s.key, since: a.lastTextAt, text: askLine(tail, ASK_EXPLICIT) }); seen.add(s.key);
     }
   }
-  return items.sort((x, y) => (!!x.guess - !!y.guess) || x.since - y.since).slice(0, 14);
+  return items.sort((x, y) => (!!x.guess - !!y.guess) || x.since - y.since).slice(0, limit);
 }
 
 // ---------- tiền AI theo ngày ----------
@@ -567,7 +572,7 @@ function harnessRows(t) {
     const name = clip(mask(h.name), 40), member = { sessionId: h.key, session: h.taskId.slice(0, 13), status: h.status, lastActiveAt: h.lastActive, host: null };
     return { key: h.key, name, role: clip(mask(h.role), 80), platform: "codex", room: "codex", where: "codex", status: h.status, flag: h.flag, session: member.session, sessionId: h.key, host: null,
       lastText: h.lastText, lastTextAt: h.lastActive, queuePos: null, lastActive: h.lastActive, sub: 0, hasJournal: true, isNew: t - h.createdAt < 3600000, createdAt: h.createdAt, hist,
-      count: 1, members: [member], archived: h.archived, harness: true, run: clip(mask(h.run), 40), usage: h.usage };
+      count: 1, members: [member], archived: h.archived, harness: true, run: clip(mask(h.run), 40), runId: h.runId, runStatus: h.runStatus, usage: h.usage };
   });
   for (const k of harnessSeen.keys()) if (!live.has(k)) harnessSeen.delete(k);
   return rows;
@@ -611,7 +616,7 @@ function snapshot() {
     // Chủ văn phòng không bao giờ hiện nội dung phiên: chỉ "Có mặt"/"Vắng" theo hoạt động.
     const lt = a.ceo ? (status === "active" ? "Có mặt" : "Vắng") : agentStatusText(a, status);
     return { key: a.key, name: a.name, role: a.role, platform: a.platform, room: a.room, where, status, flag, session: a.ceo ? null : a.id.slice(0, 13), sessionId: a.ceo ? null : a.id, host: L && L.host ? L.host.slice(0, 8) : null,
-      lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0,
+      lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, lastUserAt: a.ceo ? 0 : a.lastUserAt, cwd: a.ceo ? null : a.cwd || PROJECTS[0] || null, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0,
       hasJournal: !!(a.file || a.ceo), isNew: !a.ceo && t - a.createdAt < 3600000, createdAt: a.ceo ? null : a.createdAt, hist: Array.from({ length: 60 }, (_, i) => (a.mins.has(nowMin - 59 + i) ? 1 : 0)) };
   });
   const hrows = harnessRows(t), out = groupRows(rows, gmap, t).concat(hrows);
@@ -652,7 +657,7 @@ function snapshot() {
   const money = moneyOf(week, t); money.today = money.today.map((x) => ({ ...x, who: R(x.who) }));
   const asks = ceoAsks(rows, t).map((x) => ({ ...x, who: R(x.who), ...(x.to ? { to: R(x.to) } : {}) }));
   return { now: t, sourceNotes, title: CFG.title, subtitle: CFG.subtitle, ownerName: CFG.ownerName, tinKet: { at: t, items: [] }, agents: out, staffCounts, dev: { ...devView, match },
-    turns, team, tasks: taskView, sys, events: recent.slice(-300), alerts, asks, money };
+    sessions: rows.filter(r => r.platform !== 'human').map(r => ({...r, completedAt: byKey[r.key]?.done.at(-1)?.t || null})), sessionAsks: ceoAsks(rows, t, Infinity), turns, team, tasks: taskView, sys, events: recent.slice(-300), alerts, asks, money };
 }
 
 // ---------- vòng lặp ----------

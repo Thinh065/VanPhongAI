@@ -21,8 +21,8 @@ const ICON={
  stat:'<path d="M4 16V9M10 16V4M16 16v-5"/>'
 };
 // [đường dẫn (có thể kèm #mốc), tên, biểu tượng]
-const MAIN=[['/home.html','Tổng quan','grid'],['/agent.html','Giao việc','plus'],['/board.html#luot-harness','Lượt harness','lanes'],['/agent.html#cho-duyet','Chờ duyệt','check'],['/taikhoan.html','Tài khoản AI','person'],['/tinnhan.html','Nhật ký','log']];
-const MORE=[['/board.html','Bảng điều hành','board'],['/index.html','Văn phòng 3D','cube'],['/2d.html','Sơ đồ 2D','map'],['/congviec.html','Công việc','task'],['/hopthu.html','Hòm thư','mail'],['/noiquy.html','Nội quy','rule'],['/environment.html','Kiểm tra môi trường','env'],['/hieusuat.html','Thống kê AI','stat']];
+const MAIN=[['/index.html','Văn phòng','cube'],['/attention.html','Cần bạn xử lý','check'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
+const MORE=[['/home.html','Tổng quan','grid'],['/2d.html','Sơ đồ 2D','map'],['/board.html','Bảng điều hành','board'],['/agent.html','Giao việc / đề xuất','plus'],['/agent.html#cho-duyet','Chờ duyệt đề xuất','check'],['/tinnhan.html','Nhật ký','log'],['/congviec.html','Công việc','task'],['/hopthu.html','Hòm thư','mail'],['/noiquy.html','Nội quy','rule'],['/environment.html','Kiểm tra môi trường','env'],['/hieusuat.html','Thống kê AI','stat']];
 const here=location.pathname==='/'?'/home.html':location.pathname;
 const pick=(list)=>{ // trong cả hai nhóm chỉ một mục được đánh dấu: ưu tiên mục khớp cả #mốc, rồi mục không có #mốc
  const all=list.filter(([h])=>h.split('#')[0]===here);
@@ -45,32 +45,33 @@ box.append(scope);
 let badge=null;
 const group=(items,cls,name,title)=>{const g=el('div','ws-group '+cls);g.setAttribute('role','group');g.setAttribute('aria-label',name);if(title)g.append(el('p','ws-label',title));
  for(const it of items){const [href,text,ic]=it,a=el('a','ws-link');a.href=href;a.append(icon(ic),el('span',null,text));if(it===current)a.setAttribute('aria-current','page');
-  if(text==='Chờ duyệt'){badge=el('b','ws-badge');badge.hidden=true;badge.id='nav-review-count';a.append(badge);}g.append(a);}
+  if(text==='Cần bạn xử lý'){badge=el('b','ws-badge');badge.hidden=true;badge.id='nav-review-count';a.append(badge);}g.append(a);}
  box.append(g);};
-group(MAIN,'ws-main','Trang chính');group(MORE,'ws-more','Khác','Khác');
+group(MAIN,'ws-main','Trang chính');const extras=el('details','ws-tools'),toolsLabel=el('summary',null,'Công cụ');extras.append(toolsLabel);group(MORE,'ws-more','Công cụ');extras.append(box.lastElementChild);box.append(extras);
 const end=el('div','ws-end');const leave=el('button','ws-leave','Rời dự án');leave.type='button';leave.title='Dừng theo dõi dự án này; các phiên AI vẫn chạy';end.append(leave);box.append(end);
 menu.append(summary,box);bar.append(brand,menu);document.body.prepend(bar);
-const wide=matchMedia('(min-width: 861px)');const fit=()=>{menu.open=wide.matches;setH();};
-const setH=()=>{const r=document.documentElement.style;if(wide.matches){r.setProperty('--ws-l','292px');r.setProperty('--ws-h','0px');}else{r.setProperty('--ws-l','0px');r.setProperty('--ws-h',(bar.offsetHeight+28)+'px');}};
+const wide=matchMedia('(min-width: 1101px)');const fit=()=>{menu.open=wide.matches;setH();};
+const setH=()=>{const r=document.documentElement.style;r.setProperty('--ws-l','0px');r.setProperty('--ws-h',bar.offsetHeight+'px');};
 fit();wide.addEventListener('change',fit);
 if(window.ResizeObserver)new ResizeObserver(setH).observe(bar);addEventListener('resize',setH);
 document.addEventListener('click',e=>{if(!wide.matches&&menu.open&&!menu.contains(e.target))menu.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wide.matches&&menu.open){menu.open=false;summary.focus();}});
-// Số mục chờ bạn trên mục "Chờ duyệt". Trang Tổng quan tự tính và gọi setReviewCount; trang khác tự hỏi nhẹ mỗi 15 giây.
-const setReviewCount=n=>{if(!badge)return;n=Number(n)||0;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n?n+' mục đang chờ bạn':'';};
+// Số mục chờ bạn trên mục "Cần bạn xử lý"; tiêu đề tab cũng mang số đếm, để thấy "(3) …" kể cả khi đang ở tab khác.
+let reviewN=0;
+const titled=()=>{const want=(reviewN?'('+(reviewN>99?'99+':reviewN)+') ':'')+document.title.replace(/^\(\d+\+?\)\s*/,'');if(document.title!==want)document.title=want;};
+// Văn phòng 3D, bảng điều hành… tự đặt lại tiêu đề mỗi lần làm mới; giữ số đếm ở đầu tiêu đề.
+const titleEl=document.querySelector('title');if(titleEl&&window.MutationObserver)new MutationObserver(titled).observe(titleEl,{childList:true,characterData:true,subtree:true});
+const setReviewCount=n=>{reviewN=Number(n)||0;titled();n=reviewN;if(!badge)return;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n?n+' mục đang chờ bạn':'';};
 window.VPDock={setReviewCount};
-async function review(){
- try{
-  const [r,s]=await Promise.all([fetch('/runner/status',{cache:'no-store'}).then(x=>x.ok?x.json():null).catch(()=>null),fetch('/state',{cache:'no-store'}).then(x=>x.ok?x.json():null).catch(()=>null)]);
-  let n=0;
-  if(r&&Array.isArray(r.tasks))n+=r.tasks.filter(t=>t&&t.proposal&&t.proposal.review&&t.proposal.review.decision==='pending').length;
-  if(s&&Array.isArray(s.agents))n+=s.agents.filter(a=>a&&a.harness&&a.flag==='blocked'&&!a.archived).length;
-  setReviewCount(n);
- }catch{}
-}
+const attentionReady=window.VPAttention?Promise.resolve():new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/session-attention.js';s.onload=resolve;s.onerror=reject;document.head.append(s);});
+// Trang Cần bạn xử lý tự tính và gọi setReviewCount; trang khác hỏi nhẹ theo chu kỳ, cho mọi dự án trên máy.
+const getJson=async url=>{const x=await fetch(url,{cache:'no-store'});if(!x.ok)throw Error(url);return x.json();};
+async function review(){if(document.querySelector('[data-attention-page],#peek-list'))return;try{await attentionReady;const d=await window.VPAttention.gather(getJson);const seen=window.VPAttention.readSeen(window.VPAttention.SEEN_SCOPE,localStorage);setReviewCount(window.VPAttention.items(d.state,d.runner,seen).length);}catch{}}
+let projectId=null;
 let generation=null;
-async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();if(!s.active||!s.ready&&!s.changing){location.replace('/projects.html');return;}if(generation&&generation!==s.generation){location.reload();return;}generation=s.generation;label.textContent=s.active.name;path.textContent=s.active.mode==='demo'?'Bản mẫu':s.active.path;scope.title='Đổi dự án · '+s.active.path;scope.setAttribute('aria-label','Đổi dự án, đang chọn '+s.active.name);}catch{label.textContent='Mất kết nối văn phòng';}}
+async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();const free=['/harness.html','/attention.html'].includes(location.pathname); // hai trang này dùng được khi chưa chọn dự án
+if(!s.active||!s.ready&&!s.changing){if(free){label.textContent='Chọn folder';path.textContent='Chưa chọn dự án';return;}location.replace('/projects.html');return;}if(generation&&generation!==s.generation&&!free){location.reload();return;}generation=s.generation;projectId=s.active.id;label.textContent=s.active.name;path.textContent=s.active.mode==='demo'?'Bản mẫu':s.active.path;scope.title='Đổi dự án · '+s.active.path;scope.setAttribute('aria-label','Đổi dự án, đang chọn '+s.active.name);}catch{label.textContent='Mất kết nối văn phòng';}}
 leave.onclick=async()=>{leave.disabled=true;try{const r=await fetch('/workspace/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error();location.href='/projects.html';}catch{path.textContent='Chưa rời được dự án; thử lại.';leave.disabled=false;}};
 check();setInterval(check,1500);
-if(!document.body.hasAttribute('data-vp-home')){review();setInterval(review,15000);}
+review();setInterval(review,6000);addEventListener('storage',review);addEventListener('vp-attention-change',review);
 })();

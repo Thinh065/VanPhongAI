@@ -72,13 +72,18 @@
     for (const a of liveAgents(state).filter(isHarness)) {
       const k = taskKind(a);
       if (a.archived || (k !== 'review' && k !== 'bad')) continue;
-      items.push({ kind: 'harness', what: k === 'bad' ? 'Thợ “' + clip(taskTitle(a), 40) + '” vướng, cần bạn xem' : 'Thợ “' + clip(taskTitle(a), 40) + '” chờ bạn duyệt lại', where: (a.run || 'Lượt harness') + ' · ' + clip(a.lastText, 70), since: a.lastActive || 0, href: '/board.html#luot-harness', action: 'Xem' });
+      items.push({ kind: 'harness', what: k === 'bad' ? 'Thợ “' + clip(taskTitle(a), 40) + '” vướng, cần bạn xem' : 'Thợ “' + clip(taskTitle(a), 40) + '” chờ bạn duyệt lại', where: (a.run || 'Lượt harness') + ' · ' + clip(a.lastText, 70), since: a.lastActive || 0, href: '/harness.html', action: 'Xem' });
     }
     return items.sort((x, y) => (x.since || now) - (y.since || now));
   }
 
+  // ---- Chờ bạn trên toàn máy: hàng của /session-attention.js (cùng nguồn với số đếm trên thanh điều hướng) đổi sang dạng của khối "Chờ bạn" ----
+  function attentionRows(items) {
+    return items.map(i => ({ kind: i.kind, what: i.session ? clip(i.title, 60) + ' · ' + String(i.label).toLowerCase() : i.title, where: i.session ? (i.session.project || 'Dự án') + ' · ' + (i.session.platform === 'codex' ? 'Codex' : 'Claude') : clip(i.text, 70), since: i.since, href: i.href || '/attention.html', action: 'Xem' }));
+  }
+
   // ---- Câu cảnh báo quan trọng nhất ----
-  function finding({ usage, runner, items, now }) {
+  function finding({ usage, runner, items, now, down = [] }) {
     const hot = realAccounts(usage).map(a => ({ a, q: quotaOf(a, now) })).filter(x => x.q.pct != null && x.q.pct >= 90).sort((x, y) => y.q.pct - x.q.pct)[0];
     if (hot) {
       const auto = runner && runner.autoChoice;
@@ -88,6 +93,8 @@
       const first = items[0];
       return { tone: 'warn', text: items.length + ' mục đang chờ bạn; cũ nhất: ' + first.what + ' (chờ ' + ageText(first.since || now, now) + ').' };
     }
+    // Một dịch vụ không phản hồi thì không được nói "mọi thứ ổn" ngay cạnh chấm đỏ của nó.
+    if (down.length) return { tone: 'warn', text: down.join(', ') + ' không phản hồi; việc gửi qua đó sẽ lỗi cho tới khi bật lại.' };
     return { tone: 'ok', text: 'Mọi thứ ổn: không có mục nào chờ bạn, các tài khoản còn hạn mức.' };
   }
 
@@ -111,7 +118,7 @@
     return rows.sort((x, y) => y.at - x.at).slice(0, 8);
   }
 
-  const api = { quotaOf, tokensToday, activeCount, taskKind, latestRun, reviewItems, finding, activity, ageText, fmt, realAccounts, hhmm, resetText };
+  const api = { quotaOf, tokensToday, activeCount, taskKind, latestRun, reviewItems, attentionRows, finding, activity, ageText, fmt, realAccounts, hhmm, resetText };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   // ================= Phần giao diện (chỉ chạy trong trình duyệt) =================
@@ -148,10 +155,11 @@
     return out;
   }
 
-  let busy = false, lastGood = 0;
+  let busy = false, lastGood = 0, lastAttention = null;
   async function refresh() {
     if (busy) return; busy = true;
     try {
+      const A = window.VPAttention, attention = A ? A.gather(get).catch(() => null) : Promise.resolve(null);
       const [ws, runner, usage, state] = await Promise.allSettled([get('/workspace/status'), get('/runner/status'), get('/accounts/usage'), get('/state')]).then(r => r.map(x => x.status === 'fulfilled' ? x.value : null));
       const now = Date.now();
       if (!ws && !state) { $('stamp').textContent = 'Chưa lấy được dữ liệu, đang thử lại…'; return; }
@@ -164,21 +172,26 @@
       pill.className = 'vp-chip ' + (active ? 'vp-chip-live' : 'vp-chip-idle');
       if (!pill.firstChild || pill.dataset.n !== String(active)) { pill.dataset.n = String(active); pill.replaceChildren(el('i'), document.createTextNode(active ? 'Đang chạy ' + active + ' thợ' : 'Rảnh')); }
 
-      const items = reviewItems(runner, state, now, pname), f = finding({ usage, runner, items, now });
-      const fe = $('finding'); fe.className = 'finding ' + f.tone; if (fe.textContent !== f.text) fe.textContent = f.text;
-      if (window.VPDock) window.VPDock.setReviewCount(items.length);
-
+      // "Chờ bạn" dùng đúng nguồn của số đếm trên thanh điều hướng (mọi dự án trên máy); thiếu nguồn đó thì chỉ còn đề xuất và harness của dự án này.
+      let items = reviewItems(runner, state, now, pname);
+      // Lần đầu văn phòng toàn máy cần vài giây để quét; không giữ cả trang chờ, dùng kết quả gần nhất và cập nhật ở lượt sau.
+      const d = await Promise.race([attention, new Promise(r => setTimeout(r, 1500))]);
+      if (d) lastAttention = d; else attention.then(x => { if (x) lastAttention = x; });
+      if (lastAttention) items = attentionRows(A.items(lastAttention.state, lastAttention.runner, A.readSeen(A.SEEN_SCOPE, localStorage), now));
       const svcs = await services(runner, project);
       paint('services', svcs, () => svcs.map(s => { const li = el('li', 'service'); li.append(el('i', s.state), el('span', null, s.text)); return li; }));
+      const f = finding({ usage, runner, items, now, down: svcs.filter(s => s.state === 'bad').map(s => s.name) });
+      const fe = $('finding'); fe.className = 'finding ' + f.tone; if (fe.textContent !== f.text) fe.textContent = f.text;
 
       const run = latestRun(state);
       paint('kpis', [active, items.length, tokensToday(usage), run && run.merged, run && run.total], () => [
         ['Thợ đang làm', String(active), active ? 'live' : 'plain', ''],
-        ['Chờ bạn', String(items.length), items.length ? 'warn' : 'plain', ''],
+        ['Chờ bạn', String(items.length), items.length ? 'warn' : 'plain', 'mọi dự án trên máy'],
         ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'plain', 'chưa tính phần đọc lại từ đệm'],
         ['Đã gộp', run ? run.merged + '/' + run.total : '—', 'plain', run ? 'đầu việc của lượt mới nhất' : 'chưa có lượt harness'],
-      ].map(([label, value, tone, note]) => { const b = el('div', 'bubble glass tone-' + tone); b.append(el('span', 'bubble-value', value), el('span', 'bubble-label', label)); if (note) b.append(el('span', 'bubble-note', note)); return b; }));
+      ].map(([label, value, tone, note]) => { const b = el('div', 'kpi tone-' + tone); b.append(el('span', 'kpi-label', label), el('span', 'kpi-value', value)); if (note) b.append(el('span', 'kpi-note', note)); return b; }));
 
+      $('run-title').textContent = run && run.running ? 'Lượt đang chạy' : 'Lượt gần nhất';
       $('run-sub').textContent = run ? run.name + ' · ' + run.merged + ' đã gộp, ' + run.running + ' đang làm' + (run.needs ? ', ' + run.needs + ' chờ bạn' : '') : '';
       paint('run-legend', 1, () => [['Đã gộp', 'done'], ['Đang làm', 'live'], ['Chờ', 'wait'], ['Cần xem', 'warn']].map(([k, cls]) => { const s = el('span', 'legend-item'); s.append(el('i', 'sw sw-' + cls), el('span', null, k)); return s; }));
       paint('lanes', run, () => {

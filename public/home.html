@@ -6,6 +6,7 @@
 <title>Tổng quan · Văn phòng AI</title>
 <link rel="stylesheet" href="/glass.css">
 <link rel="stylesheet" href="/home.css">
+<script src="/session-attention.js" defer></script>
 <script src="/workspace-ui.js" defer></script>
 <script src="/home.js" defer></script>
 </head>
@@ -19,15 +20,15 @@
     </div>
     <div class="hero-actions">
       <span class="stamp" id="stamp"></span>
-      <a class="btn-primary" id="new-task" href="/agent.html">Giao việc mới</a>
+      <a class="btn-primary" id="new-task" href="/harness.html">Giao việc mới</a>
     </div>
   </header>
 
-  <section class="bubbles" aria-label="Hôm nay" id="kpis"></section>
+  <section class="kpis glass" aria-label="Hôm nay" id="kpis"></section>
 
   <section class="glass panel run" aria-labelledby="run-title">
     <div class="panel-head">
-      <div><h2 id="run-title">Lượt đang chạy</h2><p class="sub" id="run-sub"></p></div>
+      <div><h2 id="run-title">Lượt gần nhất</h2><p class="sub" id="run-sub"></p></div>
       <div class="legend" id="run-legend"></div>
     </div>
     <div class="lanes" id="lanes"></div>
@@ -35,7 +36,7 @@
 
   <div class="pair">
     <section class="glass panel" aria-labelledby="review-title">
-      <div class="panel-head"><h2 id="review-title">Chờ bạn</h2><a class="ghost-link" id="review-all" href="/agent.html#cho-duyet">Xem tất cả</a></div>
+      <div class="panel-head"><h2 id="review-title">Chờ bạn</h2><a class="ghost-link" id="review-all" href="/attention.html">Xem tất cả</a></div>
       <ul class="queue" id="queue"></ul>
     </section>
     <section class="glass panel" aria-labelledby="accounts-title">

@@ -11,6 +11,8 @@ const STORE=path.join(path.dirname(configFile),'workspaces');
 fs.mkdirSync(STORE,{recursive:true});
 const { AgentRunner } = require('./lib/agent-runner');
 const runner = new AgentRunner(STORE,{profiles:base.modelProfiles});
+const { DesktopActions, programs } = require('./tools/desktop-actions.cjs');
+const desktop = new DesktopActions({root:ROOT});
 const { EnvironmentChecks } = require('./lib/environment-checks');
 const environment = new EnvironmentChecks(STORE);
 const { BackendChecks } = require('./lib/backend-checks');
@@ -39,14 +41,39 @@ async function stopWorker(){
  if(!old||old.child.exitCode!==null||old.child.signalCode!==null)return;
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{old.child.kill('SIGKILL');},3000);const deadline=setTimeout(()=>reject(Error('Không dừng được văn phòng cũ.')),6000);old.child.once('exit',()=>{clearTimeout(timer);clearTimeout(deadline);resolve();});old.child.kill();});
 }
+// Văn phòng thứ hai chỉ đọc nhật ký toàn máy (mọi dự án trong keepHours) cho trang "Cần bạn xử lý"; không đổi theo dự án đang chọn.
+let machine=null,machineStarting=null;
+function machineConfig(){
+ const data=path.join(STORE,'_toan-may','data');fs.mkdirSync(path.join(data,'hop-thu'),{recursive:true});
+ const rules=path.join(data,'NOI-QUY.md');if(!fs.existsSync(rules))fs.writeFileSync(rules,'# Toàn máy\n\nChỉ đọc nhật ký phiên để báo việc cần chủ văn phòng xử lý.\n');
+ return {...base,modelProfiles:undefined,title:'Toàn máy',subtitle:'Mọi dự án trên máy',port:0,host:HOST,projects:[],claudeDir:path.join(os.homedir(),'.claude'),codexDir:path.join(os.homedir(),'.codex'),sourceMode:'machine',dataDir:data,rulesFile:rules,staff:[],hide:[],dockerFilter:'',accessKey:''};
+}
+function machineWorker(){
+ if(machine&&machine.child.exitCode===null&&machine.child.signalCode===null)return Promise.resolve(machine);
+ machineStarting=machineStarting||spawnOffice(path.join(STORE,'_toan-may'),machineConfig(),child=>{if(machine?.child===child)machine=null;}).then(w=>machine=w).finally(()=>{machineStarting=null;});
+ return machineStarting;
+}
+const projectName=cwd=>{cwd=String(cwd||'').replace(/^\\\\\?\\/,'');return cwd?path.basename(cwd)||cwd:'Không rõ dự án';};
+// Mỗi tab hỏi vài giây một lần (thanh điều hướng + trang); dùng chung một lần đọc trong 3 giây.
+let machineCache={at:0,promise:null};
+function machineState(){
+ if(machineCache.promise&&Date.now()-machineCache.at<3000)return machineCache.promise;
+ const promise=(async()=>{const w=await machineWorker(),r=await fetch('http://127.0.0.1:'+w.port+'/state',{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Chưa đọc được nhật ký các phiên.');return r.json();})();
+ machineCache={at:Date.now(),promise};promise.catch(()=>{if(machineCache.promise===promise)machineCache={at:0,promise:null};});
+ return promise;
+}
 async function startWorker(project){
- const dir=path.join(STORE,project.id);fs.mkdirSync(dir,{recursive:true});
- const cfg=projectConfig(project),file=path.join(dir,'config.json');save(file,cfg);
+ const dir=path.join(STORE,project.id);
+ return spawnOffice(dir,projectConfig(project),child=>{if(worker?.child===child){worker=null;lastError='Văn phòng dừng ngoài dự kiến. Hãy vào lại dự án.';generation=crypto.randomUUID();}});
+}
+async function spawnOffice(dir,cfg,onExit){
+ fs.mkdirSync(dir,{recursive:true});
+ const file=path.join(dir,'config.json');save(file,cfg);
  const output=fs.createWriteStream(path.join(dir,'office.log'),{flags:'a'}),errors=fs.createWriteStream(path.join(dir,'office-error.log'),{flags:'a'});
  const env={PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,TMP:process.env.TMP,USERPROFILE:os.homedir(),TZ:'Asia/Tomsk',PORT:'0',VP_CONFIG_FILE:file};
  const child=fork(path.join(ROOT,'office-server.js'),[],{cwd:ROOT,env,execArgv:[],windowsHide:true,stdio:['ignore','pipe','pipe','ipc']});
  child.stdout.pipe(output);child.stderr.pipe(errors);
- child.once('exit',()=>{output.end();errors.end();if(worker?.child===child){worker=null;lastError='Văn phòng dừng ngoài dự kiến. Hãy vào lại dự án.';generation=crypto.randomUUID();}});
+ child.once('exit',()=>{output.end();errors.end();onExit(child);});
  try{return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{child.kill();reject(Error('Văn phòng chưa sẵn sàng.'));},10000);child.once('error',e=>{clearTimeout(timer);reject(e);});child.once('exit',()=>{clearTimeout(timer);reject(Error('Không mở được văn phòng; xem log riêng của dự án.'));});child.on('message',m=>{if(m?.type==='ready'){clearTimeout(timer);resolve({child,port:m.port});}});});}
  catch(e){child.kill();throw e;}
 }
@@ -64,14 +91,14 @@ async function switchProject(input){
  finally{changing=false;}
 }
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-async function body(req){return new Promise((resolve,reject)=>{let text='';req.on('data',chunk=>{text+=chunk;if(Buffer.byteLength(text)>4096){reject(Error('Yêu cầu quá dài.'));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(text));}catch{reject(Error('Nội dung không hợp lệ.'));}});req.on('error',reject);});}
+async function body(req,limit=4096){return new Promise((resolve,reject)=>{let text='';req.on('data',chunk=>{text+=chunk;if(Buffer.byteLength(text)>limit){reject(Error('Yêu cầu quá dài.'));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(text));}catch{reject(Error('Nội dung không hợp lệ.'));}});req.on('error',reject);});}
 function headers(req,res){
  const allowed=new Set(['localhost:'+PORT,'127.0.0.1:'+PORT]);
  if(!allowed.has(String(req.headers.host||'').toLowerCase())||req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&![...allowed].some(h=>req.headers.origin==='http://'+h))){res.writeHead(403);res.end('Local office only');return false;}
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
  if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){res.writeHead(415);res.end('JSON required');return false;}return true;
 }
-const assets=new Map([['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
+const assets=new Map([['/attention.html',['attention.html','text/html; charset=utf-8']],['/attention.js',['attention.js','text/javascript; charset=utf-8']],['/session-attention.js',['session-attention.js','text/javascript; charset=utf-8']],['/operations.css',['operations.css','text/css; charset=utf-8']],['/harness.html',['harness.html','text/html; charset=utf-8']],['/harness.js',['harness.js','text/javascript; charset=utf-8']],['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
 async function handle(req,res){
  if(!headers(req,res))return;
  const url=new URL(req.url,'http://localhost:'+PORT);
@@ -172,7 +199,39 @@ async function handle(req,res){
   try{return json(res,200,await accountUsage.collect({store:STORE,configProfiles:base.modelProfiles}));}
   catch{return json(res,500,{error:'Chưa tổng hợp được lượng token của các tài khoản. Thử lại sau.'});}
  }
+ if(url.pathname==='/attention/state'&&req.method==='GET'){
+  // Phiên của mọi dự án trên máy; không cần chọn dự án. Không trả đường dẫn đầy đủ, chỉ tên folder dự án.
+  const s=await machineState();
+  const sessions=(s.sessions||[]).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,project:projectName(a.cwd)}));
+  return json(res,200,{now:s.now,sessions,sessionAsks:s.sessionAsks||[]});
+ }
  if(url.pathname==='/workspace/status')return json(res,200,{active,changing,generation,ready:!!worker,error:lastError,recent:recent(),history:history()});
+ if(url.pathname==='/desktop/status'&&req.method==='GET')return json(res,200,{available:programs().available});
+ if((url.pathname==='/desktop/open-session'||url.pathname==='/desktop/start-harness')&&req.method==='POST'){
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw Object.assign(Error('Yêu cầu cần nội dung JSON.'),{status:415});
+  const input=await body(req,12288), project=active, version=generation;
+  if(url.pathname==='/desktop/open-session'&&input.scope==='machine'){
+   // Mở phiên từ "Cần bạn xử lý" toàn máy: phiên phải có trong nhật ký toàn máy; mở tại đúng folder của phiên.
+   const state=await machineState(),session=(state.sessions||[]).find(s=>s.sessionId===input.sessionId&&s.platform===input.platform);
+   if(!session)throw Object.assign(Error('Phiên không còn trong nhật ký trên máy.'),{status:404});
+   const sessionFolder=folder(String(session.cwd||'').replace(/^\\\\\?\\/,''));
+   return json(res,200,await desktop.openSession({id:'machine',name:path.basename(sessionFolder),path:sessionFolder,mode:'project'},session,input));
+  }
+  if(changing||!worker||!project||project.mode!=='project'||input.projectId!==project.id||input.generation!==version)throw Object.assign(Error('Hãy chọn lại đúng dự án trước khi mở phiên.'),{status:409});
+  if(url.pathname==='/desktop/start-harness')return json(res,200,await desktop.startHarness(project,input,base.modelProfiles));
+  const stateResponse=await fetch('http://127.0.0.1:'+worker.port+'/state',{signal:AbortSignal.timeout(4000)});
+  if(!stateResponse.ok)throw Error('Chưa đọc được danh sách phiên.');
+  const state=await stateResponse.json();
+  if(changing||active!==project||generation!==version)throw Object.assign(Error('Dự án đã đổi; chưa mở phiên.'),{status:409});
+  const session=(state.sessions||[]).find(s=>s.sessionId===input.sessionId&&s.platform===input.platform);
+  if(!session)throw Object.assign(Error('Phiên không còn trong dự án đang chọn.'),{status:404});
+  let sessionCwd=session.cwd||project.path;
+  if(sessionCwd.startsWith('\\\\?\\')&&/^[A-Za-z]:[\\/]/.test(sessionCwd.slice(4)))sessionCwd=sessionCwd.slice(4);
+  const sessionFolder=folder(sessionCwd),relative=path.relative(project.path,sessionFolder);
+  if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Object.assign(Error('Folder phiên không thuộc dự án.'),{status:403});
+  return json(res,200,await desktop.openSession({...project,path:sessionFolder},session,input));
+ }
+ if(url.pathname.startsWith('/desktop/'))return json(res,404,{error:'Không có thao tác này.'});
  if(url.pathname==='/workspace/activate'&&req.method==='POST'){await switchProject(await body(req));return json(res,200,{ok:true,active,generation});}
  if(url.pathname==='/workspace/leave'&&req.method==='POST'){await body(req);await switchProject(null);return json(res,200,{ok:true,generation});}
  if(url.pathname==='/workspace/folders'&&req.method==='GET'){
@@ -186,8 +245,8 @@ async function handle(req,res){
  if(url.pathname.startsWith('/workspace/'))return json(res,404,{error:'Không có chức năng này.'});
  if(changing)return json(res,503,{error:'Đang chuyển dự án.'});
  if(!worker){if(req.headers.accept?.includes('text/html')||url.pathname==='/'){res.writeHead(302,{Location:'/projects.html'});return res.end();}return json(res,409,{error:lastError||'Chưa chọn dự án.'});}
- // Trang mặc định là Tổng quan (home.html); Bảng điều hành ở /board.html, văn phòng 3D ở /index.html.
- if(url.pathname==='/'&&req.headers.accept?.includes('text/html')){res.writeHead(302,{Location:'/home.html'});return res.end();}
+ // Văn phòng là màn chính; các trang sổ sách giữ trong Công cụ.
+ if(url.pathname==='/'&&req.headers.accept?.includes('text/html')){res.writeHead(302,{Location:'/index.html'});return res.end();}
  const current=worker;
  const forward={...req.headers,host:'localhost:'+current.port};delete forward.origin;
  const proxy=http.request({hostname:HOST,port:current.port,path:req.url,method:req.method,headers:forward},upstream=>{res.writeHead(upstream.statusCode,upstream.headers);upstream.pipe(res);});
@@ -195,5 +254,5 @@ async function handle(req,res){
 }
 const server=http.createServer((req,res)=>{handle(req,res).catch(e=>{if(!res.headersSent)json(res,e.status||400,{error:e.message});else res.destroy();});});
 server.listen(PORT,HOST,async()=>{console.log('Văn phòng AI: http://localhost:'+PORT);const selected=read(selectionFile,null);if(selected){try{await switchProject(selected);}catch(e){console.error(e.message);}}});
-async function shutdown(){changing=true;await backend.stop("shutdown");await environment.stop();await runner.stop("shutdown");await stopWorker();server.close();process.exit(0);}
+async function shutdown(){changing=true;await backend.stop("shutdown");await environment.stop();await runner.stop("shutdown");await stopWorker();machine?.child.kill();server.close();process.exit(0);}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

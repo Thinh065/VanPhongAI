@@ -13,7 +13,7 @@ function staticChecks() {
   const html = read('home.html'), js = read('home.js'), css = read('home.css'), glass = read('glass.css'), dock = read('workspace-ui.js');
   for (const id of ['project-name', 'project-pill', 'finding', 'services', 'stamp', 'new-task', 'kpis', 'run-title', 'run-sub', 'run-legend', 'lanes', 'queue', 'review-all', 'quota', 'activity'])
     assert.ok(html.includes('id="' + id + '"'), 'thiếu id #' + id);
-  assert.match(html, /id="new-task" href="\/agent\.html"/, 'nút Giao việc mới phải dẫn tới /agent.html');
+  assert.match(html, /id="new-task" href="\/harness\.html"/, 'nút Giao việc mới phải dẫn tới /harness.html');
   assert.match(html, /href="\/glass\.css"/); assert.match(html, /data-vp-home/);
   for (const [name, text] of [['home.js', js]]) { for (const bad of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function']) assert.ok(!text.includes(bad), name + ' không được dùng ' + bad); }
   // Dock chỉ được dùng innerHTML cho hằng số biểu tượng của chính nó.
@@ -27,7 +27,7 @@ function staticChecks() {
     assert.ok(read(f).includes('/glass.css'), f + ' phải nạp glass.css');
   for (const href of ['/home.html', '/agent.html', '/board.html', '/taikhoan.html', '/tinnhan.html', '/index.html', '/2d.html', '/congviec.html', '/hopthu.html', '/noiquy.html', '/environment.html', '/hieusuat.html'])
     assert.ok(dock.includes("'" + href), 'dock thiếu ' + href);
-  for (const label of ['Tổng quan', 'Giao việc', 'Lượt harness', 'Chờ duyệt', 'Tài khoản AI', 'Nhật ký', 'Rời dự án']) assert.ok(dock.includes(label), 'dock thiếu ' + label);
+  for (const label of ['Văn phòng', 'Cần bạn xử lý', 'Harness', 'Công cụ', 'Tài khoản AI', 'Nhật ký', 'Rời dự án']) assert.ok(dock.includes(label), 'dock thiếu ' + label);
   console.log('PASS static: id các khối, không innerHTML/eval/địa chỉ ngoài, mọi trang nạp glass.css, dock đủ mục.');
 }
 
@@ -75,6 +75,9 @@ function unit() {
   assert.equal(f1.tone, 'bad'); assert.match(f1.text, /95%/); assert.match(f1.text, /7 ngày/); assert.match(f1.text.replace(/\W+/g, ' '), /Codex 2106/);
   const f2 = home.finding({ usage: { accounts: [] }, runner, items, now: NOW }); assert.equal(f2.tone, 'warn'); assert.match(f2.text, /3 mục/); assert.match(f2.text, /Backend\/README\.md/);
   const f3 = home.finding({ usage: { accounts: [] }, runner: { tasks: [] }, items: [], now: NOW }); assert.equal(f3.tone, 'ok'); assert.match(f3.text, /Mọi thứ ổn/);
+  const f4 = home.finding({ usage: { accounts: [] }, runner: { tasks: [] }, items: [], now: NOW, down: ['9Router'] }); assert.equal(f4.tone, 'warn'); assert.match(f4.text, /9Router không phản hồi/); assert.doesNotMatch(f4.text, /Mọi thứ ổn/);
+  const rows = home.attentionRows([{ kind: 'reply', title: 'Sửa form', label: 'Đã kết thúc lượt', text: 'x', since: NOW - 60000, session: { project: 'Herness AI', platform: 'codex' } }, { kind: 'harness', title: 'Thợ · A', label: 'Harness cần xem', text: 'Xung đột', since: NOW, href: '/harness.html' }]);
+  assert.equal(rows[0].where, 'Herness AI · Codex'); assert.equal(rows[0].href, '/attention.html'); assert.match(rows[0].what, /đã kết thúc lượt/); assert.equal(rows[1].href, '/harness.html');
   assert.match(home.finding({ usage: hot, runner: { tasks: [] }, items: [], now: NOW }).text, /chưa có tài khoản dự phòng/i);
 
   const events = Array.from({ length: 12 }, (_, i) => ({ t: NOW - i * 60000, from: 't1', kind: 'harness', title: 'Thợ · t1: Đã gộp · ' + i + ' test đạt' }));
@@ -103,7 +106,7 @@ async function http() {
     const before = await get('/', { Accept: 'text/html' }); assert.equal(before.status, 302); assert.equal(before.headers.get('location'), '/projects.html', 'chưa chọn dự án ⇒ về trang chọn dự án');
     const act = await fetch(base + '/workspace/activate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: proj }) }); assert.equal(act.status, 200, await act.clone().text());
     for (let i = 0; i < 80; i++) { const s = await (await get('/workspace/status')).json(); if (s.ready && !s.changing) break; await new Promise(r => setTimeout(r, 150)); }
-    const after = await get('/', { Accept: 'text/html' }); assert.equal(after.status, 302); assert.equal(after.headers.get('location'), '/home.html', '/ phải chuyển tới Tổng quan');
+    const after = await get('/', { Accept: 'text/html' }); assert.equal(after.status, 302); assert.equal(after.headers.get('location'), '/index.html', '/ phải chuyển tới Văn phòng');
     for (const route of ['/workspace/status', '/runner/status', '/accounts/usage', '/state', '/environment/status']) {
       const r = await get(route); assert.equal(r.status, 200, route); assert.match(r.headers.get('content-type'), /application\/json/, route); JSON.parse(await r.text());
     }
@@ -114,7 +117,7 @@ async function http() {
     const items = home.reviewItems(runner, state, Date.now(), 'du-an-gia'); const f = home.finding({ usage, runner, items, now: Date.now() });
     assert.ok(['ok', 'warn', 'bad'].includes(f.tone) && f.text); home.latestRun(state); home.activity(state, Date.now()); home.tokensToday(usage);
     assert.equal((await get('/home.html', { Origin: 'https://ngoai.invalid' })).status, 403, 'Origin lạ phải bị chặn');
-    console.log('PASS http: trang/asset phục vụ đúng loại, / chuyển tới /home.html khi đã chọn dự án, 5 API trả JSON, hàm tính chạy được trên dữ liệu API.');
+    console.log('PASS http: trang/asset phục vụ đúng loại, / chuyển tới /index.html khi đã chọn dự án, 5 API trả JSON, hàm tính chạy được trên dữ liệu API.');
   } catch (error) { console.error(output); throw error; }
   finally { const ended = new Promise(r => child.once('exit', r)); child.kill(); await ended; }
 }
