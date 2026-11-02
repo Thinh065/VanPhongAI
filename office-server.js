@@ -4,6 +4,7 @@
 // Không gửi dữ liệu ra ngoài, không sửa file nào của Claude/Codex, che mọi chuỗi giống khóa trước khi hiện.
 "use strict";
 const http = require("http");
+const { Readable } = require("stream");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -22,6 +23,7 @@ if (!CFG) { console.error("Chưa có config.json. Chạy trước: npm run setup
 const DATA = CFG.dataDir;
 chat.configure(DATA);
 const projectSources = require("./lib/project-sources");
+const harnessStaff = require("./lib/harness-staff");
 let scopedCodex = [], sourceNotes = [];
 let PORT = Number(process.env.PORT || CFG.port);
 const KEEP = CFG.keepHours * 3600000;
@@ -543,6 +545,33 @@ function agentStatusText(a, status) {
   }
   return statusLine(a.lastText, fallback);
 }
+// ---------- thợ harness ----------
+// Thợ Codex của harness chạy --ephemeral nên không có nhật ký phiên; đọc thẳng <STORE>/harness/<lượt>/state.json (lib/harness-staff.js).
+// Mỗi đầu việc là một thẻ "Thợ · <việc>" ở khu kỹ sư Codex, count 1; không nhận tin nhắn.
+const HARNESS_DIR = path.join(DATA, "..", "..", "harness");
+const harnessSeen = new Map();
+function harnessRows(t) {
+  if (CFG.sourceMode !== "project" || !PROJECTS.length) return [];
+  let list = []; try { list = harnessStaff.readHarnessStaff({ harnessDir: HARNESS_DIR, projectPath: PROJECTS[0] }); } catch {}
+  const live = new Set();
+  const rows = list.map((h) => {
+    live.add(h.key);
+    const prev = harnessSeen.get(h.key);
+    // Đổi trạng thái → một dòng ngắn trong dòng thời gian (lần đầu thấy: chỉ khi vừa xảy ra, tránh tràn lịch sử lúc mở văn phòng).
+    if (prev !== h.taskStatus && ["running", "checked", "needs_review", "merged", "conflict", "integration_failed"].includes(h.taskStatus) && (prev !== undefined || t - h.lastActive < 10 * 60000)) {
+      const title = clip(mask(`${h.name}: ${h.lastText}`), 110);
+      pushEvent({ t: h.taskStatus === "running" ? t : Math.min(t, h.lastActive), kind: "harness", from: h.key, to: "ceo", title, body: clip(mask(`${title} (lượt ${h.run})`), 300) });
+    }
+    harnessSeen.set(h.key, h.taskStatus);
+    const hist = Array.from({ length: 60 }, (_, i) => (h.status === "active" ? (i >= 55 ? 1 : 0) : (i === 59 - Math.floor((t - h.lastActive) / 60000) ? 1 : 0)));
+    const name = clip(mask(h.name), 40), member = { sessionId: h.key, session: h.taskId.slice(0, 13), status: h.status, lastActiveAt: h.lastActive, host: null };
+    return { key: h.key, name, role: clip(mask(h.role), 80), platform: "codex", room: "codex", where: "codex", status: h.status, flag: h.flag, session: member.session, sessionId: h.key, host: null,
+      lastText: h.lastText, lastTextAt: h.lastActive, queuePos: null, lastActive: h.lastActive, sub: 0, hasJournal: true, isNew: t - h.createdAt < 3600000, createdAt: h.createdAt, hist,
+      count: 1, members: [member], archived: h.archived, harness: true, run: clip(mask(h.run), 40), usage: h.usage };
+  });
+  for (const k of harnessSeen.keys()) if (!live.has(k)) harnessSeen.delete(k);
+  return rows;
+}
 const STRENGTH = { active: 3, idle: 2, away: 1 };
 const memberOf = (r) => ({ sessionId: r.sessionId, session: r.session, status: r.status, lastActiveAt: r.lastActive || 0, host: r.host });
 const sleepy = (r, t) => r.status !== "active" && !r.flag && t - (r.lastActive || r.createdAt || t) > ARCHIVE_AFTER;
@@ -585,15 +614,15 @@ function snapshot() {
       lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0,
       hasJournal: !!(a.file || a.ceo), isNew: !a.ceo && t - a.createdAt < 3600000, createdAt: a.ceo ? null : a.createdAt, hist: Array.from({ length: 60 }, (_, i) => (a.mins.has(nowMin - 59 + i) ? 1 : 0)) };
   });
-  const out = groupRows(rows, gmap, t);
+  const hrows = harnessRows(t), out = groupRows(rows, gmap, t).concat(hrows);
   const staff = out.filter((a) => a.platform !== "human"), liveStaff = staff.filter((a) => !a.archived);
-  const staffCounts = { cards: staff.length, sessions: rows.filter((r) => r.platform !== "human").length, active: liveStaff.filter((a) => a.status === "active").length,
+  const staffCounts = { cards: staff.length, sessions: rows.filter((r) => r.platform !== "human").length + hrows.length, active: liveStaff.filter((a) => a.status === "active").length,
     waiting: liveStaff.filter((a) => a.status !== "active" && a.flag).length, idle: liveStaff.filter((a) => a.status !== "active" && !a.flag).length, archived: staff.length - liveStaff.length };
   const recent = events.filter((e) => t - e.t < 24 * 3600000).map((e) => (R(e.from) === e.from && R(e.to) === e.to ? e : { ...e, from: R(e.from), to: R(e.to) }));
   const alerts = [];
   if (dev.idleSince && t - dev.idleSince > 15 * 60000 && dev.queue.length) alerts.push({ level: "warn", text: `DEV trống ${Math.round((t - dev.idleSince) / 60000)} phút, hàng chờ còn ${dev.queue.length} gói` });
   if (dev.holderSince && t - dev.holderSince > 60 * 60000) alerts.push({ level: "warn", text: `Lượt DEV đã giữ ${Math.round((t - dev.holderSince) / 60000)} phút (${dev.holderLabel || "?"})` });
-  for (const a of out) if (a.flag === "blocked") alerts.push({ level: "bad", text: `${a.name} đang bị chặn` });
+  for (const a of out) if (a.flag === "blocked" && !a.archived) alerts.push({ level: "bad", text: a.harness ? `${a.name} cần người duyệt lại` : `${a.name} đang bị chặn` });
   if (sys.cFreeGB != null && sys.cFreeGB < 15) alerts.push({ level: "bad", text: `Ổ ${sys.diskLabel} chỉ còn ${sys.cFreeGB} GB` });
   const bad = sys.containers.filter((c) => !c.retired && (c.state !== "running" || /unhealthy|Restarting/i.test(c.status)));
   for (const c of sys.containers) { if (bad.includes(c)) badSince[c.name] = badSince[c.name] || t; else delete badSince[c.name]; }
@@ -687,6 +716,9 @@ function sse(req, res, set, first) {
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   res.write("data: " + JSON.stringify(first) + "\n\n"); set.add(res); req.on("close", () => set.delete(res));
 }
+function routeChat(req, res, url) {
+  chat.handle(req, res, url, { CFG, DATA, agentByKey: (k) => Object.hasOwn(byKey, k) ? byKey[k] : null, onEvent: pushEvent, ht: hopthuNow, groupKey: (k) => groupKeys().get(k) || k }).then((r) => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
+}
 const officeServer = http.createServer((req, res) => {
   // This instance accepts only requests addressed to the local office.
   const hosts = new Set(['localhost:' + PORT, '127.0.0.1:' + PORT]);
@@ -713,9 +745,20 @@ const officeServer = http.createServer((req, res) => {
   if (url.pathname === "/hopthu") return json(res, hopthuNow());
   if (url.pathname === "/tongquan") return json(res, tongquanNow());
   if (url.pathname === "/docs") return json(res, docsNow());
-  if (url.pathname.startsWith("/chat/")) {
-    chat.handle(req, res, url, { CFG, DATA, agentByKey: (k) => Object.hasOwn(byKey, k) ? byKey[k] : null, onEvent: pushEvent, ht: hopthuNow, groupKey: (k) => groupKeys().get(k) || k }).then((r) => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
+  if (url.pathname === "/chat/send" && req.method === "POST") { // thợ harness không có hòm thư: báo rõ thay vì lỗi chung
+    const chunks = []; let size = 0;
+    req.on("data", (c) => { size += c.length; if (size <= 30000) chunks.push(c); });
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks);
+      let to = ""; try { to = String(JSON.parse(raw.toString("utf8") || "{}").to || ""); } catch {}
+      if (/^h-/.test(to)) { res.writeHead(400, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); return res.end(JSON.stringify({ error: "Thợ harness làm theo kế hoạch của lượt, không nhận tin nhắn. Muốn đổi việc, nhắn cho phiên Claude lập kế hoạch." })); }
+      const replay = Readable.from(size ? [raw] : []); replay.headers = req.headers; replay.socket = req.socket; replay.method = req.method; replay.url = req.url;
+      routeChat(replay, res, url);
+    });
     return;
+  }
+  if (url.pathname.startsWith("/chat/")) {
+    return routeChat(req, res, url);
   }
   const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
   const p = path.join(ROOT, "public", path.normalize(file).replace(/^(\.\.[\\/])+/, ""));

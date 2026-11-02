@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tổng quan · Herness AI · Văn phòng AI (mẫu glass)</title>
+<link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="orb o4"></span></div>
+
+<div class="app">
+  <aside class="dock glass" aria-label="Điều hướng văn phòng">
+    <a class="brand" href="#"><span class="logo" aria-hidden="true">V</span><span class="brand-text">Văn phòng AI</span></a>
+    <button class="scope" type="button" aria-label="Đổi dự án, đang chọn Herness AI"><span class="scope-dot" aria-hidden="true"></span><span><b>Herness AI</b><small>C:\Code\Herness AI</small></span></button>
+    <nav>
+      <a class="nav active" href="#" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="14" cy="6" r="3"/><circle cx="6" cy="14" r="3"/><circle cx="14" cy="14" r="3"/></svg><span>Tổng quan</span></a>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg><span>Giao việc</span></a>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 14h14"/><circle cx="7" cy="6" r="1.8"/><circle cx="13" cy="14" r="1.8"/></svg><span>Lượt harness</span></a>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span>Chờ duyệt</span><b class="badge" id="nav-review-count"></b></a>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 17c1-3.4 3.4-5 6-5s5 1.6 6 5"/></svg><span>Tài khoản AI</span></a>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h2"/></svg><span>Nhật ký</span></a>
+      <p class="nav-group">Khác</p>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l7 4v7l-7 4-7-4v-7z"/></svg><span>Văn phòng 3D</span></a>
+      <a class="nav" href="#"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M3 10h14M10 3v14"/></svg><span>Sơ đồ 2D</span></a>
+    </nav>
+    <div class="me"><span class="avatar" aria-hidden="true">T</span><span>Thịnh</span></div>
+  </aside>
+
+  <main class="stage">
+    <header class="hero glass">
+      <div class="hero-text">
+        <div class="title-line"><h1>Herness AI</h1><span class="chip chip-live" id="project-pill"><i></i></span></div>
+        <p class="finding" id="finding"></p>
+        <ul class="services" id="services" aria-label="Dịch vụ trên máy"></ul>
+      </div>
+      <div class="hero-actions">
+        <span class="stamp" id="stamp"></span>
+        <button class="btn-primary" type="button">Giao việc mới</button>
+      </div>
+    </header>
+
+    <section class="bubbles" aria-label="Hôm nay" id="kpis"></section>
+
+    <section class="glass run" aria-labelledby="run-title">
+      <div class="panel-head">
+        <div><h2 id="run-title">Lượt đang chạy</h2><p class="sub" id="run-sub"></p></div>
+        <div class="legend" id="run-legend"></div>
+      </div>
+      <div class="lanes" id="lanes"></div>
+    </section>
+
+    <div class="pair">
+      <section class="glass" aria-labelledby="review-title">
+        <div class="panel-head"><h2 id="review-title">Chờ bạn</h2><a class="ghost-link" href="#">Xem tất cả</a></div>
+        <ul class="queue" id="queue"></ul>
+      </section>
+      <section class="glass" aria-labelledby="accounts-title">
+        <div class="panel-head"><h2 id="accounts-title">Hạn mức tài khoản</h2><a class="ghost-link" href="#">Chi tiết</a></div>
+        <div class="gauges" id="quota"></div>
+      </section>
+    </div>
+
+    <section class="glass" aria-labelledby="activity-title">
+      <div class="panel-head"><h2 id="activity-title">Hoạt động hôm nay</h2><a class="ghost-link" href="#">Nhật ký đầy đủ</a></div>
+      <ol class="feed" id="activity"></ol>
+    </section>
+  </main>
+</div>
+</body>
+</html>

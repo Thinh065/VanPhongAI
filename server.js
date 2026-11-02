@@ -14,6 +14,7 @@ const runner = new AgentRunner(STORE,{profiles:base.modelProfiles});
 const { EnvironmentChecks } = require('./lib/environment-checks');
 const environment = new EnvironmentChecks(STORE);
 const { BackendChecks } = require('./lib/backend-checks');
+const accountUsage = require('./lib/account-usage');
 const backend = new BackendChecks(STORE);
 const { recordCheck, readCheckHistory, readCheckDetail, exportCheckReport } = require('./lib/check-history');
 const selectionFile=path.join(STORE,'selection.json'),visitsFile=path.join(STORE,'visits.jsonl');
@@ -70,7 +71,7 @@ function headers(req,res){
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
  if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){res.writeHead(415);res.end('JSON required');return false;}return true;
 }
-const assets=new Map([['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
+const assets=new Map([['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
 async function handle(req,res){
  if(!headers(req,res))return;
  const url=new URL(req.url,'http://localhost:'+PORT);
@@ -141,6 +142,7 @@ async function handle(req,res){
  if(url.pathname==='/runner/start' && req.method==='POST') {
   if(changing || !worker) throw Object.assign(Error('Dự án chưa sẵn sàng.'),{status:409});
   const input=await body(req);
+  if(input?.profile===undefined||input?.profile==='auto')await runner.warmAuto();
   if(changing || !worker || environment.current || backend.current) throw Object.assign(Error('Dự án đang đổi hoặc đang kiểm tra môi trường.'),{status:409});
   const task=runner.start(active,input,{generation});return json(res,202,{task});
  }
@@ -165,6 +167,11 @@ async function handle(req,res){
   await runner.stop('user');return json(res,200,{ok:true});
  }
  if(url.pathname.startsWith('/runner/'))return json(res,404,{error:'Không có chức năng này.'});
+ if(url.pathname==='/accounts/usage'&&req.method==='GET'){
+  // Chỉ đọc số liệu token; không cần chọn dự án. Không trả token đăng nhập, đường dẫn đầy đủ hay nội dung hội thoại.
+  try{return json(res,200,await accountUsage.collect({store:STORE,configProfiles:base.modelProfiles}));}
+  catch{return json(res,500,{error:'Chưa tổng hợp được lượng token của các tài khoản. Thử lại sau.'});}
+ }
  if(url.pathname==='/workspace/status')return json(res,200,{active,changing,generation,ready:!!worker,error:lastError,recent:recent(),history:history()});
  if(url.pathname==='/workspace/activate'&&req.method==='POST'){await switchProject(await body(req));return json(res,200,{ok:true,active,generation});}
  if(url.pathname==='/workspace/leave'&&req.method==='POST'){await body(req);await switchProject(null);return json(res,200,{ok:true,generation});}
@@ -179,8 +186,8 @@ async function handle(req,res){
  if(url.pathname.startsWith('/workspace/'))return json(res,404,{error:'Không có chức năng này.'});
  if(changing)return json(res,503,{error:'Đang chuyển dự án.'});
  if(!worker){if(req.headers.accept?.includes('text/html')||url.pathname==='/'){res.writeHead(302,{Location:'/projects.html'});return res.end();}return json(res,409,{error:lastError||'Chưa chọn dự án.'});}
- // Trang mặc định là Bảng điều hành; văn phòng 3D vẫn ở /index.html.
- if(url.pathname==='/'&&req.headers.accept?.includes('text/html')){res.writeHead(302,{Location:'/board.html'});return res.end();}
+ // Trang mặc định là Tổng quan (home.html); Bảng điều hành ở /board.html, văn phòng 3D ở /index.html.
+ if(url.pathname==='/'&&req.headers.accept?.includes('text/html')){res.writeHead(302,{Location:'/home.html'});return res.end();}
  const current=worker;
  const forward={...req.headers,host:'localhost:'+current.port};delete forward.origin;
  const proxy=http.request({hostname:HOST,port:current.port,path:req.url,method:req.method,headers:forward},upstream=>{res.writeHead(upstream.statusCode,upstream.headers);upstream.pipe(res);});

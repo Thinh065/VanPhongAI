@@ -37,13 +37,13 @@ async function run(profile,mode,files){const input=request(profile,mode,files);l
  const profiles=[{id:'router-claude',label:'Claude qua router',provider:'http-router',model:'claude-x',baseUrl:baseUrl+'/',apiKeyFile:keyFile},{id:'router-nokey',provider:'http-router',model:'gemini-free',baseUrl},{id:'router-missing-key',provider:'http-router',model:'m',baseUrl,apiKeyFile:path.join(scratch,'missing.key')},{id:'router-down',provider:'http-router',model:'m',baseUrl:'http://127.0.0.1:'+closedPort},{id:'codex-second',provider:'codex-cli',model:'gpt-6.1-sol',effort:'medium',home:home2}];
  const pub=publicProfiles(profilesFrom(profiles));assert.equal(pub[0].id,'codex-sol-high');assert.equal(pub.length,6);assert.ok(!JSON.stringify(pub).includes('router.key'));assert.ok(!JSON.stringify(pub).includes('codex-home-2'));assert.ok(!JSON.stringify(pub).includes('baseUrl'));
  runner=new AgentRunner(store,{profiles,timeoutMs:1500,binary:()=>{throw Object.assign(Error('Chưa tìm thấy Codex CLI đã cài trên máy.'),{status:503});}});
- const status=runner.status(project);assert.equal(status.available,false);assert.equal(status.profiles.length,6);
+ const status=runner.status(project);assert.equal(status.available,false);assert.equal(status.profiles.length,7);assert.equal(status.profiles[0].id,'auto');// 'auto' (Tự chọn) luôn đứng đầu, thêm trước 6 hồ sơ thật
  assert.throws(()=>runner.start(project,request('codex-sol-high','structure-only'),{generation:'g'}),/Codex CLI/);assert.throws(()=>runner.start(project,request('nope','structure-only'),{generation:'g'}),/Hồ sơ/);assert.equal(runner.current,null);
  // Health probe: GET /v1/models only, key from file, no model call; codex profile reports CLI availability.
  assert.deepEqual(await runner.health('router-claude'),{profile:'router-claude',provider:'http-router',ok:true,status:200,models:2});
  assert.equal((await runner.health('router-nokey')).ok,false);assert.match((await runner.health('router-nokey')).detail,/API key/);
  assert.match((await runner.health('router-down')).detail,/Router đã chạy chưa/);assert.match((await runner.health('router-missing-key')).detail,/file khóa/);
- assert.equal((await runner.health('codex-sol-high')).ok,false);assert.equal((await runner.health()).provider,'codex-cli');await assert.rejects(runner.health('nope'),/Hồ sơ/);assert.equal(hits,0,'health never calls chat completions');
+ assert.equal((await runner.health('codex-sol-high')).ok,false);assert.equal((await runner.health('codex-sol-high')).provider,'codex-cli');assert.ok((await runner.health()).autoChoice,'health() mặc định là Tự chọn');await assert.rejects(runner.health('nope'),/Hồ sơ/);assert.equal(hits,0,'health never calls chat completions');
  // Selected files through the router: only chosen content, bearer key from file, nothing secret persisted.
  behavior='text';let task=await run('router-claude','selected-files',['main.js']);
  assert.equal(task.status,'completed',task.error);assert.equal(task.provider,'http-router');assert.equal(task.profile,'router-claude');assert.equal(task.model,'claude-x');assert.equal(task.routerModel,'claude-x-served');assert.equal(task.effort,null);

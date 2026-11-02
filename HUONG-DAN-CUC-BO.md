@@ -271,3 +271,19 @@ Ví dụ cấu hình trong `config.json` của văn phòng:
 ## Sơ đồ kiến trúc
 
 Sơ đồ các thành phần, luồng giao việc cho agent và vòng đời đề xuất sửa mã (mở offline được): `docs/so-do-kien-truc.html`.
+
+## Trang Tài khoản AI — 01/11/2026
+
+Trang `/taikhoan.html` (nhóm Theo dõi) gom lượng token của từng tài khoản AI về một chỗ: hôm nay, 7 ngày, tổng; số lỗi và số lần bị giới hạn (429); thanh hạn mức % kèm giờ đặt lại; lần dùng cuối; bảng chi tiết theo nguồn. Tự làm mới 30 giây. Máy chủ trả JSON ở `GET /accounts/usage` (qua kiểm Host/Origin như mọi route, không cần chọn dự án); logic ở `lib/account-usage.js`.
+
+Nguồn số liệu: (1) SQLite của 9Router ở `%APPDATA%\9router\db\data.sqlite`, mở chỉ đọc, câu SELECT liệt kê cột tường minh, không đọc cột `data` (token đăng nhập) hay `apiKey`; (2) nhật ký phiên Codex `<home>/sessions/**/*.jsonl` trong 8 ngày gần nhất của `~/.codex` và mọi `home` khai báo trong hồ sơ model (không đọc `auth.json` hay nội dung hội thoại); (3) lượt văn phòng giao việc (`workspaces/<dự án>/runs/*.json`) và harness (`workspaces/harness/run-*/state.json`), cộng vào đúng thư mục Codex theo hồ sơ hoặc tài khoản lane. Lượt qua router hiện ở mục "lượt của văn phòng (tổng)" để đối chiếu, không cộng vào tổng vì đã nằm trong số 9Router.
+
+Giới hạn: cột "Tổng" của Codex chỉ gồm 8 ngày quét; lỗi/429 của Codex chỉ biết từ lượt văn phòng và harness; hạn mức chỉ cập nhật khi tài khoản vừa chạy phiên tương tác; cùng một tài khoản đăng nhập cả Codex CLI lẫn 9Router sẽ hiện hai thẻ; "hôm nay" theo giờ máy. Kiểm bằng `node tools/verify-account-usage.cjs` (dữ liệu giả, có bài HTTP).
+
+## Hồ sơ "Tự chọn" ở trang Giao việc — 01/11/2026
+
+Ô Tài khoản / model mặc định là **Tự chọn**: văn phòng tự lấy tài khoản còn nhiều hạn mức. Dưới ô hiện "Sẽ dùng: <hồ sơ> — <lý do>"; các hồ sơ cụ thể nằm trong nhóm "Chọn tay" và chạy như cũ. Mỗi lượt ghi hồ sơ thật đã chạy (`profile`) cùng `requestedProfile: "auto"` và `autoReason`; kết quả hiện "tự chọn: <nhãn>".
+
+Quy tắc (lib/auto-profile.js, hàm thuần `chooseProfile`): chỉ xét hồ sơ Codex CLI có `auth.json` trong thư mục đăng nhập (chỉ kiểm tồn tại, không đọc) và Codex CLI có trên máy. Hạn mức đã dùng = số lớn hơn của hai cửa sổ 5 giờ và 7 ngày còn hiệu lực (cửa sổ đã qua giờ đặt lại coi là 0%; chưa có số liệu = chưa biết). Loại tài khoản ≥ 90%. Thứ tự: đã biết dưới 50% (thấp nhất trước) → chưa biết → đã biết từ 50% đến dưới 90%; hòa thì ít token văn phòng dùng trong 24 giờ hơn, rồi theo thứ tự khai báo. Nếu không còn tài khoản Codex nào: dùng hồ sơ router đầu tiên đang trả lời; nếu router cũng hỏng thì chọn tài khoản Codex có % thấp nhất kèm lý do "mọi tài khoản đều gần hết hạn mức".
+
+Giới hạn: số % lấy từ `rate_limits` trong nhật ký phiên Codex (`codexQuota` trong lib/account-usage.js) và chỉ được cập nhật khi tài khoản chạy phiên tương tác; lượt của văn phòng dùng `codex exec --ephemeral` nên không cập nhật nó, số có thể cũ (cửa sổ đã qua giờ đặt lại được tính là 0% nên không kẹt mãi). Lựa chọn tính lại tối đa 30 giây một lần; lúc bấm Gửi máy chủ đợi số liệu mới tối đa 4 giây. Gửi lại cùng mã yêu cầu `auto` vẫn trả đúng tác vụ cũ dù lựa chọn đã đổi. Kiểm bằng `node tools/verify-auto-profile.cjs` (dữ liệu giả, tiến trình Codex giả, không gọi model).

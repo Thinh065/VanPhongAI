@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tổng quan · Herness AI · Văn phòng AI (hình mẫu)</title>
+<link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="frame">
+  <aside class="sidebar" aria-label="Điều hướng văn phòng">
+    <a class="brand" href="#"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="2" width="20" height="20" rx="5" fill="#131416"/><path d="M7 8l3 8 2-5 2 5 3-8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Văn phòng AI</span></a>
+    <button class="scope" type="button" aria-label="Đổi dự án: đang chọn Herness AI"><span class="scope-text"><span class="scope-name">Herness AI</span><span class="scope-path">C:\Code\Herness AI</span></span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <nav>
+      <a class="nav-item active" href="#" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4.5v5H2.5zM9 2.5h4.5v3H9zM9 7.5h4.5v6H9zM2.5 9.5h4.5v4H2.5z"/></svg>Tổng quan</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M3 8h10M3 12.5h6"/></svg>Giao việc</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 11.5h12M5 2v5M10 9v5"/></svg>Lượt harness</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Chờ duyệt<span class="count" id="nav-review-count"></span></a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.8-2.8 2.8-4 5-4s4.2 1.2 5 4"/></svg>Tài khoản AI</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>Nhật ký</a>
+      <p class="nav-group">Khác</p>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6 3.5v5L8 14l-6-3.5v-5z"/></svg>Văn phòng 3D</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h11v11h-11zM2.5 8h11M8 2.5v11"/></svg>Sơ đồ 2D</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v4a3 3 0 006 0V3M8 10v3.5"/></svg>Kiểm tra môi trường</a>
+    </nav>
+    <div class="me"><span class="avatar" aria-hidden="true">T</span><span>Thịnh</span></div>
+  </aside>
+
+  <header class="topbar">
+    <span class="topbar-title">Tổng quan</span>
+    <ul class="services" aria-label="Dịch vụ trên máy" id="services"></ul>
+    <button class="menu-btn" type="button" aria-label="Mở menu các trang">Menu</button>
+  </header>
+
+  <main class="sheet">
+    <div class="title-row">
+      <div>
+        <p class="crumb">Văn phòng AI / Dự án</p>
+        <div class="title-line"><h1>Herness AI</h1><span class="pill pill-running" id="project-pill"></span></div>
+        <p class="finding" id="finding"></p>
+      </div>
+      <div class="title-actions">
+        <span class="stamp" id="stamp"></span>
+        <button class="btn btn-primary" type="button">Giao việc mới</button>
+      </div>
+    </div>
+
+    <section class="card run" aria-labelledby="run-title">
+      <div class="card-head">
+        <div>
+          <h2 id="run-title">Lượt đang chạy</h2>
+          <p class="sub" id="run-sub"></p>
+        </div>
+        <div class="legend" id="run-legend"></div>
+      </div>
+      <div class="lanes" id="lanes"></div>
+    </section>
+
+    <section class="kpis" aria-label="Hôm nay" id="kpis"></section>
+
+    <div class="row">
+      <section class="card" aria-labelledby="review-title">
+        <div class="card-head"><h2 id="review-title">Chờ bạn</h2><a class="link" href="#">Xem tất cả</a></div>
+        <ul class="queue" id="queue"></ul>
+      </section>
+      <section class="card" aria-labelledby="accounts-title">
+        <div class="card-head"><h2 id="accounts-title">Hạn mức tài khoản</h2><a class="link" href="#">Chi tiết</a></div>
+        <ul class="quota" id="quota"></ul>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="activity-title">
+      <div class="card-head"><h2 id="activity-title">Hoạt động hôm nay</h2><a class="link" href="#">Nhật ký đầy đủ</a></div>
+      <table class="table">
+        <thead><tr><th scope="col">Giờ</th><th scope="col">Ai làm</th><th scope="col">Việc</th><th scope="col">Kết quả</th><th scope="col" class="num">Token</th></tr></thead>
+        <tbody id="activity"></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,108 @@
+/* Kiểu "glass bubble" dùng chung cho mọi trang của văn phòng.
+   Nền đêm sâu có các quả cầu sáng trôi chậm (tắt khi prefers-reduced-motion); mọi khối là kính mờ bo tròn lớn.
+   Chữ trắng trên kính tối đạt ≥ 4.5:1. Màu mang nghĩa: ngọc = đang chạy, vàng mật = chờ bạn, hồng đỏ = nguy hiểm, xanh lá nhạt = xong.
+   Trang cũ nạp tệp này SAU style riêng của trang để lấy nền + dock; trang mới dùng thêm .glass, .btn-*, .vp-chip. */
+:root {
+  color-scheme: dark;
+  --bg-1: #070b1f; --bg-2: #0d1838;
+  --glass: rgba(255, 255, 255, 0.075); --glass-strong: rgba(255, 255, 255, 0.12);
+  --edge: rgba(255, 255, 255, 0.18); --edge-soft: rgba(255, 255, 255, 0.10);
+  --text: #f4f7ff; --muted: rgba(226, 233, 255, 0.78); --faint: rgba(226, 233, 255, 0.62);
+  --live: #3fe0c5; --live-deep: #0e8f86; --warn: #ffc65c; --bad: #ff5d7a; --done: #9ee7b5;
+  --blur: 22px; --r-xl: 30px; --r-lg: 24px; --r-md: 16px; --r-pill: 999px;
+  --font: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* Chừa chỗ cho dock: máy tính dock nằm trái (--ws-l), điện thoại là thanh tròn phía trên (--ws-h). */
+  --ws-l: 0px; --ws-h: 0px;
+  /* Tên biến của các trang cũ, đổi sang tông kính để chúng không còn nền đen đặc. */
+  --bg: transparent; --panel: rgba(255, 255, 255, 0.06); --panel2: rgba(255, 255, 255, 0.04); --card: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.12); --line2: rgba(255, 255, 255, 0.18);
+  --mute: rgba(226, 233, 255, 0.78); --mute2: rgba(226, 233, 255, 0.66);
+  --gold: #ffc65c; --ok: #9ee7b5; --warn: #ffc65c;
+  /* Tên biến của các trang giao việc / môi trường / tài khoản / dự án. */
+  --ground: rgba(4, 8, 28, 0.55); --surface: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.045)); --raised: rgba(255, 255, 255, 0.13);
+  --ink: #f4f7ff; --accent: #ffc65c;
+}
+* { box-sizing: border-box; }
+html { min-height: 100%; background: radial-gradient(1200px 800px at 15% -10%, #1b2a6b 0%, transparent 60%), radial-gradient(1000px 700px at 110% 20%, #3a1c66 0%, transparent 55%), linear-gradient(160deg, var(--bg-2), var(--bg-1) 60%); background-color: var(--bg-1) !important; background-attachment: fixed !important; }
+body { background: transparent !important; color: var(--text); font-family: var(--font); }
+
+/* Quả cầu sáng nằm sau kính để kính có thứ làm mờ. Hai lớp giả trên <html>, mỗi lớp hai quả, trôi chậm. */
+html::before, html::after { content: ""; position: fixed; inset: -6%; z-index: -1; pointer-events: none; animation: ws-drift 30s ease-in-out infinite alternate; }
+html::before { background: radial-gradient(closest-side at 28% 22%, rgba(31, 181, 201, .50), transparent 70%) 0 0 / 52% 58% no-repeat, radial-gradient(closest-side at 88% 52%, rgba(122, 77, 255, .46), transparent 70%) 0 0 / 46% 52% no-repeat; background-position: 12% 0, 98% 40%; }
+html::after { background: radial-gradient(closest-side at 50% 50%, rgba(255, 79, 154, .30), transparent 70%) 0 0 / 40% 46% no-repeat, radial-gradient(closest-side at 50% 50%, rgba(47, 123, 255, .42), transparent 70%) 0 0 / 30% 38% no-repeat; background-position: 46% 100%, 0 78%; animation-duration: 38s; animation-direction: alternate-reverse; }
+@keyframes ws-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(2.5%, -2%, 0) scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { html::before, html::after { animation: none; } }
+
+.glass { background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.045)); border: 1px solid var(--edge); backdrop-filter: blur(var(--blur)) saturate(150%); -webkit-backdrop-filter: blur(var(--blur)) saturate(150%); box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 20px 50px rgba(3, 6, 25, .45); border-radius: var(--r-lg); }
+
+.btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 24px; border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 650; font-size: 15px; color: #04221f; text-decoration: none; cursor: pointer; background: radial-gradient(circle at 30% 20%, #ffffff 0%, #b9fff2 30%, #3fe0c5 75%); box-shadow: 0 10px 30px rgba(63, 224, 197, .35), 0 1px 0 rgba(255,255,255,.7) inset; transition: transform .15s; }
+.btn-primary:hover { transform: translateY(-1px); } .btn-primary:active { transform: translateY(1px); }
+.btn-soft { display: inline-flex; align-items: center; flex: none; min-height: 38px; padding: 0 18px; border-radius: var(--r-pill); border: 1px solid rgba(255,198,92,.55); background: rgba(255,198,92,.14); color: #ffe7b8; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn-soft:hover { background: rgba(255,198,92,.24); }
+.btn-primary:focus-visible, .btn-soft:focus-visible, .ghost-link:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
+.ghost-link { color: var(--muted); font-size: 13px; text-decoration: none; padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--edge-soft); white-space: nowrap; }
+.ghost-link:hover { color: var(--text); background: rgba(255,255,255,.06); }
+
+.vp-chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600; background: var(--glass); border: 1px solid var(--edge-soft); color: var(--muted); }
+.vp-chip-live { background: rgba(63, 224, 197, .14); border-color: rgba(63, 224, 197, .4); color: #b6fff1; }
+.vp-chip-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(63,224,197,.7); animation: ws-pulse 1.8s infinite; }
+.vp-chip-idle { color: var(--muted); } .vp-chip-idle i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.vp-chip-warn { background: rgba(255,198,92,.14); border-color: rgba(255,198,92,.5); color: #ffe7b8; }
+.vp-chip-bad { background: rgba(255,93,122,.14); border-color: rgba(255,93,122,.5); color: #ffd0d8; }
+@keyframes ws-pulse { 0% { box-shadow: 0 0 0 0 rgba(63,224,197,.65); } 80%, 100% { box-shadow: 0 0 0 10px rgba(63,224,197,0); } }
+@media (prefers-reduced-motion: reduce) { .vp-chip-live i { animation: none; } }
+
+/* ---------- Dock (do workspace-ui.js dựng) ---------- */
+body[data-workspace-shell] { padding-top: var(--ws-h); padding-left: var(--ws-l); }
+#workspace-shell { position: fixed; z-index: 1000; left: 22px; top: 22px; bottom: 22px; width: 248px; display: flex; flex-direction: column; gap: 6px; padding: 18px 14px 14px; border-radius: var(--r-xl); font: 14px/1.4 var(--font); color: var(--text); }
+#workspace-shell *, #workspace-shell *::before { box-sizing: border-box; }
+#workspace-shell a, #workspace-shell button, #workspace-shell summary { font: inherit; color: inherit; text-decoration: none; cursor: pointer; }
+.ws-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 12px; flex: none; }
+.ws-logo { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #06213a; background: radial-gradient(circle at 30% 30%, #ffffff, #8ff0ff 45%, #3fa0ff); box-shadow: 0 0 18px rgba(80, 200, 255, .55); }
+.ws-brand-text { font-weight: 650; font-size: 16px; white-space: nowrap; }
+#workspace-actions { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#workspace-actions::details-content { display: contents; }
+#workspace-actions > summary { display: none; list-style: none; }
+#workspace-actions > summary::-webkit-details-marker { display: none; }
+.ws-menu { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; margin: 0 -6px; padding: 0 6px; }
+.ws-scope { display: flex; align-items: center; gap: 10px; width: 100%; flex: none; padding: 9px 14px; margin-bottom: 10px; border-radius: var(--r-pill); border: 1px solid var(--edge-soft); background: var(--glass); text-align: left; }
+.ws-scope:hover { background: var(--glass-strong); }
+.ws-scope-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); flex: none; }
+.ws-scope-text { display: grid; min-width: 0; line-height: 1.25; }
+.ws-scope-text b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-scope-text small { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-group { display: grid; gap: 2px; flex: none; }
+.ws-label { margin: 14px 14px 4px; font-size: 12px; color: var(--faint); }
+.ws-link { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 14px; border-radius: var(--r-pill); color: var(--muted) !important; transition: background .2s, color .2s; white-space: nowrap; }
+.ws-main .ws-link { height: 40px; }
+.ws-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ws-link:hover { background: rgba(255,255,255,.08); color: var(--text) !important; }
+.ws-link[aria-current="page"] { background: rgba(255,255,255,.16); color: var(--text) !important; box-shadow: 0 1px 0 rgba(255,255,255,.25) inset; font-weight: 600; }
+.ws-badge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--r-pill); background: var(--warn); color: #3a2600; font-size: 12px; font-weight: 650; display: grid; place-items: center; }
+.ws-badge[hidden] { display: none; }
+.ws-end { margin-top: auto; padding-top: 10px; flex: none; }
+.ws-leave { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--edge-soft); background: transparent; color: var(--muted) !important; text-align: left; }
+.ws-leave:hover { color: var(--text) !important; background: rgba(255,93,122,.14); border-color: rgba(255,93,122,.45); }
+.ws-leave:disabled { opacity: .6; cursor: default; }
+#workspace-shell a:focus-visible, #workspace-shell button:focus-visible, #workspace-shell summary:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  #workspace-shell { left: 14px; right: 14px; top: 14px; bottom: auto; width: auto; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 12px; border-radius: var(--r-pill); }
+  .ws-brand { padding: 0; }
+  #workspace-actions { display: contents; flex: none; }
+  #workspace-actions > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: var(--r-pill); border: 1px solid var(--edge); background: var(--glass-strong); font-size: 14px; font-weight: 600; }
+  #workspace-actions > summary::after { content: "▾"; font-size: 12px; color: var(--faint); }
+  #workspace-actions[open] > summary::after { content: "▴"; }
+  .ws-menu { position: absolute; left: 0; right: 0; top: calc(100% + 10px); margin: 0; padding: 14px; max-height: calc(100vh - 110px); border-radius: var(--r-lg); background: linear-gradient(180deg, #222c60, #12183f); border: 1px solid var(--edge); box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 24px 60px rgba(3, 6, 25, .6); }
+  #workspace-actions:not([open]) .ws-menu { display: none; }
+  .ws-link, .ws-main .ws-link { height: 44px; }
+  .ws-end { margin-top: 8px; }
+  html::before, html::after { filter: blur(6px); }
+}
+@media (max-height: 760px) and (min-width: 861px) { .ws-link { height: 36px; } .ws-main .ws-link { height: 38px; } .ws-label { margin-top: 8px; } }
+
+/* ---------- Trang cũ: các thanh có nền đen cứng được đổi sang nền kính, không đụng tới logic ---------- */
+header.head, header.top, .ticker, .asks, .pulse { background: rgba(255, 255, 255, 0.05) !important; border-color: var(--edge-soft) !important; }
+header.head { backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); }
+.ask { background: rgba(255, 198, 92, 0.08) !important; }
+.tip, .detail, .box { background: #12183f !important; border-color: var(--edge) !important; }

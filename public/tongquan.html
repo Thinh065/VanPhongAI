@@ -19,7 +19,7 @@ main{padding:12px 18px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;min-width:0}
 .kpi small{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute2);font-weight:700}
 .kpi b{display:block;font-size:24px;margin-top:4px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi span{display:block;font-size:12px;color:var(--mute);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi span{display:block;font-size:12px;color:var(--mute);margin-top:2px;white-space:normal;overflow-wrap:anywhere}
 .kpi.bad b{color:var(--bad)}.kpi.warn b{color:var(--warn)}.kpi.ok b{color:var(--ok)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .panel h2{margin:0 0 8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -63,6 +63,7 @@ main{padding:12px 18px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap
   .bots{grid-template-columns:1fr}
 }
 </style>
+<link rel="stylesheet" href="/glass.css">
 </head>
 <body>
 <header class="head">

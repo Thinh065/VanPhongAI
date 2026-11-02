@@ -86,6 +86,7 @@ svg#office{width:100%;height:auto;display:block}
   svg#office{min-width:920px}
 }
 </style>
+<link rel="stylesheet" href="/glass.css">
 </head>
 <body>
 <header class="top">
@@ -193,7 +194,11 @@ el("rect", { class: "desk", x: 600, y: 316, width: 88, height: 22, rx: 6 }, room
 // ----- nhân vật -----
 const nodes = {};
 let selected = null;
-const nm = (a) => a.name.split(" · ")[0] + (a.count > 1 ? " ×" + a.count : "");
+const short = (n) => /^Thợ · /.test(n) ? n.split(" · ").slice(0, 2).join(" · ") : n.split(" · ")[0];
+const clipTxt = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+// Bàn cách nhau ~100 đơn vị: tên chỉ dài tối đa 13 ký tự để hai tên cạnh nhau không đè nhau; tên đầy đủ ở tooltip (<title>) và thẻ chi tiết.
+const nm = (a) => clipTxt(a.harness ? short(a.name).replace(/^Thợ · /, "") : short(a.name), 13) + (a.count > 1 ? " ×" + a.count : "");
+const fullTip = (a) => short(a.name) + " · " + a.role;
 function makeAgent(a) {
   const g = el("g", { class: "agent" }, agentsG);
   const body = el("g", { class: "body" }, g);
@@ -207,12 +212,13 @@ function makeAgent(a) {
   if (a.platform === "human") el("path", { d: "M-8 -14 L-4 -19 L0 -14 L4 -19 L8 -14 Z", fill: "#ecc970" }, inner);
   const sub = el("g", {}, g);
   const name = el("text", { class: "name", y: 34 }, g); name.textContent = nm(a);
-  const role = el("text", { class: "sub", y: 45 }, g); role.textContent = a.role;
+  const role = el("text", { class: "sub", y: 45 }, g); role.textContent = clipTxt(a.harness ? "Thợ harness" : a.role, 14);
+  const tip = el("title", {}, g); tip.textContent = fullTip(a);
   const bubble = el("g", { transform: "translate(0,-34)", opacity: 0 }, g);
   const bRect = el("rect", { x: -38, y: -11, width: 76, height: 16, rx: 8 }, bubble);
   const bTxt = el("text", { class: "bubble", y: 1, "text-anchor": "middle" }, bubble);
   g.addEventListener("click", () => { selected = a.key; render(last); });
-  nodes[a.key] = { g, sub, bubble, bRect, bTxt, x: null, y: null };
+  nodes[a.key] = { g, sub, tip, bubble, bRect, bTxt, x: null, y: null };
   return nodes[a.key];
 }
 function posFor(a, gIdx) {
@@ -252,7 +258,7 @@ function render(s) {
   const idle = agents.filter((a) => a.status === "idle" && !a.flag).length;
   $("k-active").textContent = act; $("k-wait").textContent = wait; $("k-idle").textContent = idle;
   const holder = agents.find((a) => a.key === s.dev.holder);
-  $("k-dev").textContent = holder ? holder.name.split(" · ")[0] : (s.dev.holderLabel ? "đang giữ" : "rảnh " + ago(s.dev.idleSince));
+  $("k-dev").textContent = holder ? short(holder.name) : (s.dev.holderLabel ? "đang giữ" : "rảnh " + ago(s.dev.idleSince));
   const done = s.tasks.filter((t) => t.state === "done").length;
   $("k-tasks").textContent = `${done}/${s.tasks.length} xong`;
   document.title = "Sơ đồ 2D · " + s.title; $("ttl").textContent = s.title;
@@ -260,7 +266,7 @@ function render(s) {
   $("clock").textContent = "đang cập nhật";
   // phòng DEV
   devGlow.setAttribute("opacity", s.dev.holder || s.dev.holderLabel ? 1 : 0);
-  devHolderTxt.textContent = holder ? `${holder.name.split(" · ")[0]} đang giữ lượt · ${ago(s.dev.holderSince)}` : (s.dev.holderLabel ? s.dev.holderLabel : `Chưa có gì đang chạy ở DEV · ${ago(s.dev.idleSince)}`);
+  devHolderTxt.textContent = holder ? `${short(holder.name)} đang giữ lượt · ${ago(s.dev.holderSince)}` : (s.dev.holderLabel ? s.dev.holderLabel : `Chưa có gì đang chạy ở DEV · ${ago(s.dev.idleSince)}`);
   devPkgTxt.textContent = s.dev.package || "";
   rackG.textContent = "";
   const cs = s.sys.containers;
@@ -289,13 +295,14 @@ function render(s) {
     const [x, y] = posFor(a, a.where === "g1q" ? gIdx++ : 0);
     n.x = x; n.y = y;
     n.g.setAttribute("transform", `translate(${x},${y})`);
-    n.g.querySelector(".name").textContent = nm(a);
+    n.g.querySelector(".name").textContent = nm(a); n.tip.textContent = fullTip(a);
     n.g.setAttribute("class", `agent ${a.status} ${a.flag || ""} ${selected === a.key ? "sel" : ""}`);
     const scr = desks[a.key];
     if (scr) scr.setAttribute("fill", a.flag === "blocked" ? "#e8a39b" : a.status === "active" ? "#7ccf9b" : a.status === "idle" ? "#2a2a2a" : "#141414");
     // bong bóng
     let label = "", col = "";
-    if (a.flag === "blocked") { label = "bị chặn"; col = "#e8a39b"; }
+    if (a.harness && a.flag) { label = a.flag === "blocked" ? "cần duyệt" : "chờ tới lượt"; col = a.flag === "blocked" ? "#e8a39b" : "#ecc970"; }
+    else if (a.flag === "blocked") { label = "bị chặn"; col = "#e8a39b"; }
     else if (a.flag === "waiting") { label = `chờ lượt DEV #${a.queuePos || ""}`; col = "#ecc970"; }
     else if (a.where === "dev") { label = "đang trên DEV"; col = "#ecc970"; }
     else if (a.sub) { label = `${a.sub} phiên con đang chạy`; col = "#7fb7e8"; }
@@ -312,7 +319,7 @@ function render(s) {
     const id = `${e.t}|${e.from}|${e.to}|${e.title}`;
     if (seenMsg.has(id)) continue;
     seenMsg.add(id);
-    if (!firstLoad && Date.now() - e.t < 120000) flyMsg(e);
+    if (!firstLoad && e.kind !== "harness" && Date.now() - e.t < 120000) flyMsg(e);
   }
   firstLoad = false;
   for (const k in nodes) if (!agents.some((a) => a.key === k)) { nodes[k].g.remove(); delete nodes[k]; }
@@ -336,7 +343,7 @@ function renderSide(s, old = []) {
     d.appendChild(who);
     const st = { active: "đang làm", idle: "đang rảnh / chờ", away: "nghỉ lâu", offline: "không đọc được nhật ký" }[a.status] || a.status;
     d.appendChild(html("div", "", `Vai trò: ${a.role}`));
-    d.appendChild(html("div", "", `Trạng thái: ${st}${a.flag === "blocked" ? " · bị chặn" : a.flag === "waiting" ? " · chờ lượt DEV" : ""}`));
+    d.appendChild(html("div", "", `Trạng thái: ${st}${a.harness && a.flag ? (a.flag === "blocked" ? " · cần người duyệt" : " · chờ tới lượt") : a.flag === "blocked" ? " · bị chặn" : a.flag === "waiting" ? " · chờ lượt DEV" : ""}`));
     d.appendChild(html("div", "", `Hoạt động gần nhất: ${ago(a.lastActive)} trước`));
     if (a.lastText) { const p = html("p", "", "“" + a.lastText + "”"); p.style.color = "#cfcfcf"; d.appendChild(p); }
     $("sel-time").textContent = a.lastTextAt ? fmtT(a.lastTextAt) : "";
@@ -356,7 +363,7 @@ function renderSide(s, old = []) {
   }
   $("t-sum").textContent = `${s.tasks.filter((t) => t.state === "done").length}/${s.tasks.length}`;
   // dòng thời gian
-  const name = (k) => (s.agents.find((x) => x.key === k) || { name: k }).name.split(" · ")[0];
+  const name = (k) => short((s.agents.find((x) => x.key === k) || { name: k }).name);
   const items = [];
   const day0 = new Date(); day0.setHours(0, 0, 0, 0);
   for (const e of s.events) if (e.t >= day0) items.push({ t: e.t, cls: e.kind === "ceo" ? "ceo" : "", a: `${name(e.from)} → ${name(e.to)}`, ttl: e.title });

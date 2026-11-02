@@ -1,70 +1,76 @@
 (()=>{'use strict';
-// Thanh điều hướng chung của văn phòng. Tự chứa CSS; trang chỉ cần <script src="/workspace-ui.js" defer>.
+// Dock điều hướng chung của văn phòng (kiểu glass). Giao diện nằm ở /glass.css; trang chỉ cần <script src="/workspace-ui.js" defer>.
 // Không chạy trong iframe (màn hình tường của trang 3D) và không chạy ở trang chọn dự án.
 if(window.top!==window.self)return;
 if(location.pathname==='/projects.html')return;
-const PAGES=[
- ['Theo dõi',[['/board.html','Bảng điều hành'],['/tongquan.html','Tổng quan'],['/tinnhan.html','Tin nhắn'],['/hieusuat.html','Thống kê AI']]],
- ['Làm việc',[['/agent.html','Giao việc'],['/environment.html','Kiểm tra môi trường']]],
- ['Khác',[['/index.html','Văn phòng 3D'],['/2d.html','Sơ đồ 2D'],['/congviec.html','Công việc'],['/hopthu.html','Hòm thư'],['/noiquy.html','Nội quy']]],
-];
-const here=location.pathname==='/'?'/index.html':location.pathname;
-const style=document.createElement('style');
-style.textContent=`:root{--ws-h:52px}
-body[data-workspace-shell]{padding-top:var(--ws-h);box-sizing:border-box}
-#workspace-shell{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:52px;padding:4px 12px;background:#111;color:#f2f2f2;border-bottom:1px solid #383838;font:13px/1.4 system-ui,"Segoe UI",sans-serif;box-sizing:border-box}
-#workspace-shell *{box-sizing:border-box}
-#workspace-shell .ws-project{display:flex;align-items:center;gap:2px;min-width:0;max-width:340px}
-#workspace-shell .ws-k{font-size:12px;color:#a3a3a3;padding:0 2px 0 4px;white-space:nowrap}
-#workspace-shell .ws-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px;padding:0 4px;min-width:0}
-#workspace-shell a,#workspace-shell button,#workspace-shell summary{display:inline-flex;align-items:center;min-height:44px;padding:8px 9px;border:0;border-radius:6px;background:transparent;color:#ededed;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
-#workspace-shell a:hover,#workspace-shell button:hover,#workspace-shell summary:hover{background:#2a2a2a;color:#fff}
-#workspace-shell a:focus-visible,#workspace-shell button:focus-visible,#workspace-shell summary:focus-visible{outline:2px solid #ecc970;outline-offset:-3px}
-#workspace-shell a[aria-current=page]{color:#f3d786;background:#262626;box-shadow:inset 0 -2px 0 #ecc970;font-weight:600}
-#workspace-shell button:disabled{color:#9a9a9a;cursor:default}
-#workspace-shell .ws-change{color:#c9c9c9;font-size:12.5px}
-#workspace-actions{display:contents}
-#workspace-actions>summary{list-style:none}
-#workspace-actions>summary::-webkit-details-marker{display:none}
-#workspace-shell .ws-menu{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;flex:1;min-width:0}
-#workspace-shell .ws-group{display:flex;align-items:center;gap:1px}
-#workspace-shell .ws-label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#a3a3a3;padding:0 4px 0 2px;white-space:nowrap}
-#workspace-shell .ws-end{margin-left:auto}
-#workspace-shell .ws-end button{color:#d9d9d9}
-@media(min-width:900px){#workspace-actions>summary{display:none}}
-@media(max-width:1099px){#workspace-shell .ws-k,#workspace-shell .ws-label{display:none}#workspace-shell{gap:0 4px}#workspace-shell .ws-menu{gap:0 6px}#workspace-shell a,#workspace-shell button{padding:8px 7px}}
-@media(max-width:899px){
-#workspace-shell{flex-wrap:nowrap;padding:4px 8px}
-#workspace-shell .ws-project{flex:1;max-width:none}
-#workspace-actions{display:contents}
-#workspace-actions>summary{display:inline-flex;gap:6px;border:1px solid #444;padding:8px 12px}
-#workspace-actions>summary::after{content:"▾";font-size:12px;color:#a3a3a3}
-#workspace-actions[open]>summary::after{content:"▴"}
-#workspace-shell .ws-menu{position:absolute;left:0;right:0;top:100%;display:grid;gap:2px;padding:6px 8px 10px;background:#171717;border-bottom:1px solid #444;box-shadow:0 12px 30px rgba(0,0,0,.6);max-height:calc(100vh - 52px);overflow:auto}
-#workspace-actions:not([open]) .ws-menu{display:none}
-#workspace-shell .ws-group{display:grid;gap:1px}
-#workspace-shell .ws-label{display:block;padding:8px 10px 2px}
-#workspace-shell .ws-end{margin:4px 0 0;border-top:1px solid #333;padding-top:4px}
-#workspace-shell .ws-menu a,#workspace-shell .ws-menu button{justify-content:flex-start;text-align:left;padding:10px 12px}
-}`;
-document.head.append(style);document.body.dataset.workspaceShell='true';
+if(!document.querySelector('link[href$="/glass.css"],link[href="glass.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/glass.css';document.head.append(l);}
+const ICON={
+ grid:'<circle cx="6" cy="6" r="3"/><circle cx="14" cy="6" r="3"/><circle cx="6" cy="14" r="3"/><circle cx="14" cy="14" r="3"/>',
+ plus:'<path d="M4 10h12M10 4v12"/>',
+ lanes:'<path d="M3 6h14M3 14h14"/><circle cx="7" cy="6" r="1.8"/><circle cx="13" cy="14" r="1.8"/>',
+ check:'<path d="M4 10.5l4 4 8-9"/>',
+ person:'<circle cx="10" cy="7" r="3.2"/><path d="M4 17c1-3.4 3.4-5 6-5s5 1.6 6 5"/>',
+ log:'<path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h2"/>',
+ board:'<rect x="3" y="4" width="14" height="12" rx="3"/><path d="M3 8h14"/>',
+ cube:'<path d="M10 2.5l7 4v7l-7 4-7-4v-7z"/>',
+ map:'<rect x="3" y="3" width="14" height="14" rx="3"/><path d="M3 10h14M10 3v14"/>',
+ task:'<path d="M5 5h10M5 10h10M5 15h6"/>',
+ mail:'<rect x="3" y="5" width="14" height="10" rx="2.5"/><path d="M3.5 6.5L10 11l6.5-4.5"/>',
+ rule:'<path d="M5 3h10v14H5z"/><path d="M8 7l1.2 1.2L12 5.6M8 12l1.2 1.2L12 10.6"/>',
+ env:'<circle cx="10" cy="10" r="6.5"/><path d="M10 6.5v4l2.5 1.5"/>',
+ stat:'<path d="M4 16V9M10 16V4M16 16v-5"/>'
+};
+// [đường dẫn (có thể kèm #mốc), tên, biểu tượng]
+const MAIN=[['/home.html','Tổng quan','grid'],['/agent.html','Giao việc','plus'],['/board.html#luot-harness','Lượt harness','lanes'],['/agent.html#cho-duyet','Chờ duyệt','check'],['/taikhoan.html','Tài khoản AI','person'],['/tinnhan.html','Nhật ký','log']];
+const MORE=[['/board.html','Bảng điều hành','board'],['/index.html','Văn phòng 3D','cube'],['/2d.html','Sơ đồ 2D','map'],['/congviec.html','Công việc','task'],['/hopthu.html','Hòm thư','mail'],['/noiquy.html','Nội quy','rule'],['/environment.html','Kiểm tra môi trường','env'],['/hieusuat.html','Thống kê AI','stat']];
+const here=location.pathname==='/'?'/home.html':location.pathname;
+const pick=(list)=>{ // trong cả hai nhóm chỉ một mục được đánh dấu: ưu tiên mục khớp cả #mốc, rồi mục không có #mốc
+ const all=list.filter(([h])=>h.split('#')[0]===here);
+ return all.find(([h])=>h.includes('#')&&h.split('#')[1]===location.hash.slice(1))||all.find(([h])=>!h.includes('#'))||null;
+};
+const current=pick(MAIN.concat(MORE));
+const NS='http://www.w3.org/2000/svg';
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
-const bar=el('nav');bar.id='workspace-shell';bar.setAttribute('aria-label','Điều hướng văn phòng');
-const project=el('div','ws-project');const kind=el('span','ws-k','Dự án');const label=el('strong','ws-name','Đang kết nối…');
-const change=el('a','ws-change','Đổi dự án');change.href='/projects.html';project.append(kind,label,change);
+const icon=name=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 20 20');s.setAttribute('aria-hidden','true');s.innerHTML=ICON[name]||'';return s;}; // innerHTML chỉ nhận hằng số ở trên
+document.body.dataset.workspaceShell='true';
+const bar=el('nav','glass');bar.id='workspace-shell';bar.setAttribute('aria-label','Điều hướng văn phòng');
+const brand=el('a','ws-brand');brand.href='/home.html';brand.append(el('span','ws-logo','V'),el('span','ws-brand-text','Văn phòng AI'));
+brand.querySelector('.ws-logo').setAttribute('aria-hidden','true');
 const menu=el('details');menu.id='workspace-actions';const summary=el('summary',null,'Menu');summary.setAttribute('aria-label','Mở hoặc đóng menu các trang');
 const box=el('div','ws-menu');
-for(const [name,links] of PAGES){const g=el('div','ws-group');g.setAttribute('role','group');g.setAttribute('aria-label',name);g.append(el('span','ws-label',name));
- for(const [href,text] of links){const a=el('a',null,text);a.href=href;if(href===here)a.setAttribute('aria-current','page');g.append(a);}box.append(g);}
-const end=el('div','ws-group ws-end');const leave=el('button',null,'Rời dự án');leave.type='button';leave.title='Dừng theo dõi dự án này; các phiên AI vẫn chạy';end.append(leave);box.append(end);
-menu.append(summary,box);bar.append(project,menu);document.body.prepend(bar);
-const wide=matchMedia('(min-width: 900px)');const fit=()=>{menu.open=wide.matches;};fit();wide.addEventListener('change',fit);
+const scope=el('a','ws-scope');scope.href='/projects.html';scope.title='Đổi dự án';
+const label=el('b',null,'Đang kết nối…'),path=el('small',null,'Đổi dự án');
+const dot=el('span','ws-scope-dot');dot.setAttribute('aria-hidden','true');const st=el('span','ws-scope-text');st.append(label,path);scope.append(dot,st);
+box.append(scope);
+let badge=null;
+const group=(items,cls,name,title)=>{const g=el('div','ws-group '+cls);g.setAttribute('role','group');g.setAttribute('aria-label',name);if(title)g.append(el('p','ws-label',title));
+ for(const it of items){const [href,text,ic]=it,a=el('a','ws-link');a.href=href;a.append(icon(ic),el('span',null,text));if(it===current)a.setAttribute('aria-current','page');
+  if(text==='Chờ duyệt'){badge=el('b','ws-badge');badge.hidden=true;badge.id='nav-review-count';a.append(badge);}g.append(a);}
+ box.append(g);};
+group(MAIN,'ws-main','Trang chính');group(MORE,'ws-more','Khác','Khác');
+const end=el('div','ws-end');const leave=el('button','ws-leave','Rời dự án');leave.type='button';leave.title='Dừng theo dõi dự án này; các phiên AI vẫn chạy';end.append(leave);box.append(end);
+menu.append(summary,box);bar.append(brand,menu);document.body.prepend(bar);
+const wide=matchMedia('(min-width: 861px)');const fit=()=>{menu.open=wide.matches;setH();};
+const setH=()=>{const r=document.documentElement.style;if(wide.matches){r.setProperty('--ws-l','292px');r.setProperty('--ws-h','0px');}else{r.setProperty('--ws-l','0px');r.setProperty('--ws-h',(bar.offsetHeight+28)+'px');}};
+fit();wide.addEventListener('change',fit);
+if(window.ResizeObserver)new ResizeObserver(setH).observe(bar);addEventListener('resize',setH);
 document.addEventListener('click',e=>{if(!wide.matches&&menu.open&&!menu.contains(e.target))menu.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wide.matches&&menu.open){menu.open=false;summary.focus();}});
-const setH=()=>{document.documentElement.style.setProperty('--ws-h',bar.offsetHeight+'px');};
-if(window.ResizeObserver)new ResizeObserver(setH).observe(bar);addEventListener('resize',setH);setH();
+// Số mục chờ bạn trên mục "Chờ duyệt". Trang Tổng quan tự tính và gọi setReviewCount; trang khác tự hỏi nhẹ mỗi 15 giây.
+const setReviewCount=n=>{if(!badge)return;n=Number(n)||0;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n?n+' mục đang chờ bạn':'';};
+window.VPDock={setReviewCount};
+async function review(){
+ try{
+  const [r,s]=await Promise.all([fetch('/runner/status',{cache:'no-store'}).then(x=>x.ok?x.json():null).catch(()=>null),fetch('/state',{cache:'no-store'}).then(x=>x.ok?x.json():null).catch(()=>null)]);
+  let n=0;
+  if(r&&Array.isArray(r.tasks))n+=r.tasks.filter(t=>t&&t.proposal&&t.proposal.review&&t.proposal.review.decision==='pending').length;
+  if(s&&Array.isArray(s.agents))n+=s.agents.filter(a=>a&&a.harness&&a.flag==='blocked'&&!a.archived).length;
+  setReviewCount(n);
+ }catch{}
+}
 let generation=null;
-async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();if(!s.active||!s.ready&&!s.changing){location.replace('/projects.html');return;}if(generation&&generation!==s.generation){location.reload();return;}generation=s.generation;kind.textContent=s.active.mode==='demo'?'Bản mẫu':'Dự án';label.textContent=s.active.name;label.title=s.active.path;}catch{label.textContent='Mất kết nối văn phòng';}}
-leave.onclick=async()=>{leave.disabled=true;try{const r=await fetch('/workspace/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error();location.href='/projects.html';}catch{label.textContent='Chưa rời được dự án; thử lại.';leave.disabled=false;}};
+async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();if(!s.active||!s.ready&&!s.changing){location.replace('/projects.html');return;}if(generation&&generation!==s.generation){location.reload();return;}generation=s.generation;label.textContent=s.active.name;path.textContent=s.active.mode==='demo'?'Bản mẫu':s.active.path;scope.title='Đổi dự án · '+s.active.path;scope.setAttribute('aria-label','Đổi dự án, đang chọn '+s.active.name);}catch{label.textContent='Mất kết nối văn phòng';}}
+leave.onclick=async()=>{leave.disabled=true;try{const r=await fetch('/workspace/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error();location.href='/projects.html';}catch{path.textContent='Chưa rời được dự án; thử lại.';leave.disabled=false;}};
 check();setInterval(check,1500);
+if(!document.body.hasAttribute('data-vp-home')){review();setInterval(review,15000);}
 })();

@@ -137,3 +137,26 @@ Quy tắc gộp nằm trong `office-server.js` (`groupKeys`, `groupRows`), mọi
 - Dòng trạng thái (`lastText`): chủ văn phòng chỉ "Có mặt"/"Vắng", không bao giờ có nội dung phiên. Nhân sự AI tối đa 80 ký tự, một dòng, bỏ Markdown/JSON, cắt bằng "…"; nếu việc đang làm là tin nhắn người dùng dài hơn 80 ký tự thì hiện "Đang xử lý yêu cầu". Lời nhắc tự động của Guardian review ("The following is the Codex agent history…") không còn được tính là người gõ. Nội dung đầy đủ chỉ nằm ở `events` (trang Tin nhắn).
 
 Bài kiểm thử khẳng định: năm phiên "Guardian review" (hai gần, ba rảnh > 6 giờ) thành một thẻ `count` 5, trạng thái mạnh nhất, không archived; phiên toàn cũ archived và không vào số đếm (cả trong một dự án chỉ có phiên cũ); phiên không tiêu đề không gộp, cùng tên khác nền tảng không gộp; token gộp 5 × 1100; chip/outbox/sự kiện chỉ còn một mã thẻ; marker `TRANSCRIPT_MUST_NOT_SHOW` đặt trong transcript không xuất hiện ngoài `events`; mọi `lastText` ≤ 80 ký tự một dòng.
+
+## Khi sửa trang Tài khoản AI
+
+Chạy `node <gốc>/tools/verify-account-usage.cjs` (dữ liệu giả trong `work/`: SQLite 9Router giả, hai home Codex, runs và harness giả; có bài HTTP kiểm `/accounts/usage` 200 và Origin lạ ⇒ 403), rồi hồi quy verify-projects, verify-proposal-api, verify-model-router.
+
+`lib/account-usage.js` chỉ đọc. Giữ bất biến: SELECT liệt kê cột, không `SELECT *`, không chọn `data`/`apiKey`/`meta`; không đọc `auth.json`; không trả đường dẫn đầy đủ, email chưa che, token hay nội dung hội thoại; thiếu hoặc hỏng DB 9Router thì thêm `notes`, không ném lỗi. Bài kiểm thử khẳng định ba chuỗi đánh dấu (token đăng nhập, apiKey, auth.json) không xuất hiện trong JSON. Trang `public/taikhoan.js` chỉ dùng textContent/createElement. Lượt qua router đã nằm trong số 9Router nên mục "lượt của văn phòng" mang cờ `overlap` và không cộng vào tổng.
+
+## Khi sửa thợ harness hiện như nhân sự
+
+Chạy `node <gốc>/tools/verify-harness-staff.cjs` cùng verify-staff-grouping và verify-projects. Bài dùng `state.json` giả trong `work/` và dựng `server.js` trên cổng tự chọn; không gọi model, không đụng cổng 7788 hay `workspaces/harness/` thật.
+
+Thợ harness chạy Codex `--ephemeral` nên không có nhật ký phiên. `lib/harness-staff.js` (`readHarnessStaff`) đọc `<STORE>/harness/<lượt>/state.json` (worker suy ra từ `dataDir/../../harness`, chỉ ở chế độ chọn dự án), giữ lượt có `plan.project` trùng dự án đang chọn (không phân biệt hoa thường, `\`/`/`), mỗi đầu việc thành một thẻ trong `snapshot()` của `office-server.js`, phòng `codex`:
+- Trường: `key` `h-<lượt>-<đầu việc>`, `name` "Thợ · <tiêu đề>" (≤ 40 ký tự), `role` "Thợ harness · <tài khoản> · <model>/<effort>", `platform` codex, `count` 1, `members` một phần tử, `harness: true`, `run`, `usage {input, cached, output, total}`. Trạng thái: running ⇒ active; pending/blocked ⇒ idle + flag `waiting`; needs_review/conflict/integration_failed ⇒ idle + flag `blocked`; checked/merged ⇒ idle.
+- `lastText` ≤ 80 ký tự chỉ sinh từ trường có cấu trúc (status, số lượt, checks); không bao giờ đưa `finalMessage`, lời giao việc hay mục tiêu lên bảng.
+- `archived` khi lượt kết thúc (accepted, hoặc mọi đầu việc merged/needs_review) và đầu việc im quá 6 giờ; lượt bỏ dở im quá 24 giờ cũng archived. "running" mà `state.json` không đổi quá 90 phút bị coi là mất dấu (idle + blocked).
+- Giới hạn: 40 lượt mới nhất, mỗi file ≤ 2 MB, 24 đầu việc mỗi lượt, đọc lại sau 2 giây; mỗi lần đổi trạng thái đầu việc có một sự kiện `kind: "harness"` (từ thợ tới `ceo`, trang không cho bay tin/họp). Thợ không nhận tin nhắn: `/chat/send` tới `h-…` trả 400 kèm lời giải thích.
+- Trang `board.html`, `2d.html`, `index.html` hiện thợ "Đang làm"/"Chờ tới lượt"/"Cần duyệt" (cờ harness dùng chữ riêng, không phải "chờ lượt DEV").
+
+## Khi sửa hồ sơ "Tự chọn" (auto) của trang Giao việc
+
+Chạy `node <gốc>/tools/verify-auto-profile.cjs` rồi hồi quy verify-model-router, verify-runner, verify-proposal-ui, verify-proposal-api, verify-account-usage (dữ liệu giả trong `work/`; không gọi model, không đọc `~/.codex` thật).
+
+`lib/auto-profile.js` (`chooseProfile`) là hàm thuần: nhận hồ sơ, tín hiệu (`cliAvailable`, `hasAuth`, `quota`, `tokens`, `router`) và giờ hiện tại, trả `{ profileId, reason }`. Giữ bất biến: `auth.json` chỉ được kiểm tồn tại (`fs.existsSync`), không bao giờ mở; hạn mức đọc qua `codexQuota` (nhật ký phiên) và token 24 giờ qua `officeTokens` trong `lib/account-usage.js` (chỉ thêm hàm xuất, không đổi `collect`). Id `auto` được giữ chỗ, `profilesFrom` từ chối hồ sơ cấu hình trùng id này. `AgentRunner.start()` phân giải `auto` thành hồ sơ thật TRƯỚC khi tạo task (ghi `profile` thật, `requestedProfile: 'auto'`, `autoReason`) và kiểm trùng `requestId` theo `requestedProfile || profile`; `status().autoChoice` và `health('auto')` dùng cùng lựa chọn, tính lại tối đa 30 giây một lần. Vì lượt văn phòng dùng `--ephemeral` nên không cập nhật `rate_limits`: số % có thể cũ, đừng coi là số thời gian thực. Trang `public/agent.js` chỉ dùng textContent/createElement.
