@@ -20,3 +20,7 @@ work/
 # worktree tạm của harness (thợ Codex làm việc ở đây)
 .harness/
 .claude/
+
+# đồ thị mã của graphify (dựng lại được bằng: graphify extract . --code-only)
+graphify-out/
+.graphifyignore
