@@ -60,7 +60,7 @@
       const b = el('button', 'ph-tab' + (k === 'wait' && v.counts.wait ? ' warn' : '')); b.type = 'button'; b.dataset.tab = k;
       b.setAttribute('aria-pressed', String(k === tab));
       b.append(el('span', null, label), el('span', 'ph-n', String(v.counts[k])));
-      b.onclick = () => { tab = k; store.set('vp-phien:tab', k); render(); };
+      b.onclick = () => { tab = k; store.set('vp-phien:tab', k); render(true); };
       return b;
     });
     swap(tabsBox, tabs, JSON.stringify([tab, v.counts]));
@@ -68,7 +68,7 @@
     const chips = opts.map(a => {
       const b = el('button', 'ph-acc'); b.type = 'button'; b.setAttribute('aria-pressed', String(a.id === account));
       b.append(el('span', null, a.label), el('span', 'ph-n', String(a.count)));
-      b.onclick = () => { account = a.id; store.set('vp-phien:account', a.id); render(); };
+      b.onclick = () => { account = a.id; store.set('vp-phien:account', a.id); render(true); };
       return b;
     });
     swap(accBox, [el('span', 'ph-acc-label', 'Tài khoản'), ...chips], JSON.stringify([account, opts]));
@@ -82,7 +82,27 @@
   }
 
   // ---- Danh sách ----
-  function render() {
+  // Khi chuột hoặc focus đang ở trong danh sách, lần tự làm mới không đổi thứ tự/vị trí hàng (tránh bấm nhầm phiên):
+  // chỉ cập nhật chữ, chấm, thời gian của từng hàng tại chỗ theo ID; thứ tự mới áp khi chuột rời và focus ra khỏi danh sách.
+  // Thao tác của chính người dùng ngoài danh sách (tab, tài khoản, tìm) thì vẽ lại ngay.
+  let pointerIn = false, held = false;
+  const frozen = () => pointerIn || list.contains(document.activeElement);
+  const release = () => { if (held && !frozen()) { listSig = ''; render(); } };
+  list.addEventListener('pointerenter', () => { pointerIn = true; });
+  list.addEventListener('pointerleave', () => { pointerIn = false; release(); });
+  list.addEventListener('focusout', e => { if (!list.contains(e.relatedTarget)) setTimeout(release); });
+  function patch(v) {
+    const now = new Map();
+    for (const [k, , rows] of v.groups) for (const s of rows) now.set(s.platform + ':' + s.sessionId, [s, k, v.waiting.get(s.key)]);
+    for (const old of list.querySelectorAll('.ph-row')) {
+      const hit = now.get(old.dataset.id); if (!hit) continue;
+      const fresh = row(...hit);
+      old.className = fresh.className; old.setAttribute('aria-label', fresh.getAttribute('aria-label'));
+      if (fresh.hasAttribute('aria-current')) old.setAttribute('aria-current', 'true'); else old.removeAttribute('aria-current');
+      old.replaceChildren(...fresh.childNodes);
+    }
+  }
+  function render(user) {
     if (!state) return;
     const v = view();
     drawFilters(v);
@@ -95,9 +115,10 @@
       other.replaceChildren(el('span', null, v.loose.length + ' mục khác (Harness, đề xuất sửa mã) đang chờ bạn. '), a);
     }
     const sig = JSON.stringify([tab, account, search.value, selected && selected.id, v.groups.map(([k, , r]) => [k, r.map(s => [s.key, s.name, s.project, s.folder, s.lastText, age(s.lastActive), s.account, (s.subs || []).length, (s.subs || []).filter(x => x.live).length, (v.waiting.get(s.key) || []).map(i => i.id)])])]);
-    if (sig !== listSig) {
-      listSig = sig;
-      const focusId = document.activeElement?.closest?.('.ph-row')?.dataset.id;
+    if (sig !== listSig && !user && frozen() && list.querySelector('.ph-row')) { patch(v); held = true; }
+    else if (sig !== listSig) {
+      listSig = sig; held = false;
+      const y = scrollY, focusId = document.activeElement?.closest?.('.ph-row')?.dataset.id;
       const out = [];
       for (const [k, label, rows] of v.groups) {
         if (!rows.length) continue;
@@ -117,6 +138,7 @@
         out.push(el('p', 'ph-empty', msg));
       }
       list.replaceChildren(...out);
+      if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); // làm mới không làm cuộn trang nhảy
       if (focusId) list.querySelector('.ph-row[data-id="' + CSS.escape(focusId) + '"]')?.focus({ preventScroll: true });
     }
     if (selected) drawPane(v);
@@ -137,7 +159,8 @@
     if (!subs.length) sub.classList.add('none');
     b.append(dot, who, said, el('span', 'ph-tag', accountLabel(s)), sub, el('span', 'ph-age num', age(s.lastActive)));
     b.setAttribute('aria-label', [s.name, s.project, wait ? wait[0].label : k === 'work' ? 'Đang làm' : 'Rảnh', accountLabel(s), age(s.lastActive) + ' trước'].filter(Boolean).join(' · '));
-    b.onclick = () => open(s);
+    // Hàng mở đúng phiên theo ID lúc bấm, kể cả khi hàng được cập nhật tại chỗ.
+    b.onclick = () => open(state?.sessions?.find(x => x.platform + ':' + x.sessionId === b.dataset.id) || s);
     return b;
   }
 
@@ -287,8 +310,8 @@
   }
 
   // ---- Phím và địa chỉ ----
-  search.oninput = () => render();
-  search.onkeydown = e => { if (e.key === 'Escape' && search.value) { e.stopPropagation(); search.value = ''; render(); } };
+  search.oninput = () => render(true);
+  search.onkeydown = e => { if (e.key === 'Escape' && search.value) { e.stopPropagation(); search.value = ''; render(true); } };
   document.addEventListener('keydown', e => {
     const typing = e.target.closest?.('input, textarea, [contenteditable="true"]');
     if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); search.focus(); search.select(); return; }

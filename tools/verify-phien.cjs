@@ -20,6 +20,12 @@ function files() {
   assert.match(js, /\/desktop\/open-session/); assert.match(js, /scope: 'machine'/);
   assert.match(js, /\/attention\/session\?limit=24/);
   for (const label of ['Tất cả', 'Cần bạn', 'Đang làm', 'Rảnh', 'Hội thoại', 'Phiên con', 'Hoạt động', 'Đã xem']) assert.ok(js.includes("'" + label), label);
+  // Tự làm mới không đổi thứ tự hàng dưới chuột/focus (đã gặp bấm nhầm phiên với nhật ký thật).
+  for (const ev of ['pointerenter', 'pointerleave', 'focusout']) assert.ok(js.includes("list.addEventListener('" + ev + "'"), 'danh sách nghe ' + ev);
+  assert.match(js, /!user && frozen\(\) && list\.querySelector\('\.ph-row'\)\) \{ patch\(v\)/, 'khi chuột/focus trong danh sách chỉ cập nhật tại chỗ');
+  assert.match(js, /search\.oninput = \(\) => render\(true\)/, 'tìm kiếm của người dùng vẽ lại ngay');
+  assert.match(js, /b\.onclick = \(\) => open\(state\?\.sessions\?\.find\(x => x\.platform \+ ':' \+ x\.sessionId === b\.dataset\.id\)/, 'bấm hàng mở phiên theo ID');
+  assert.match(js, /if \(scrollY !== y\) scrollTo/, 'làm mới không làm cuộn trang nhảy');
   assert.match(css, /@media \(max-width: 760px\)/, 'bố cục điện thoại');
   assert.ok(!/backdrop-filter|linear-gradient|radial-gradient/.test(css), 'không kính/gradient');
   assert.match(dock, /\['\/phien\.html','Phiên','list'\]/, 'mục Phiên trong menu chính');
