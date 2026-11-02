@@ -18,10 +18,11 @@ const ICON={
  mail:'<rect x="3" y="5" width="14" height="10" rx="2.5"/><path d="M3.5 6.5L10 11l6.5-4.5"/>',
  rule:'<path d="M5 3h10v14H5z"/><path d="M8 7l1.2 1.2L12 5.6M8 12l1.2 1.2L12 10.6"/>',
  env:'<circle cx="10" cy="10" r="6.5"/><path d="M10 6.5v4l2.5 1.5"/>',
- stat:'<path d="M4 16V9M10 16V4M16 16v-5"/>'
+ stat:'<path d="M4 16V9M10 16V4M16 16v-5"/>',
+ list:'<path d="M8 5h9M8 10h9M8 15h9"/><circle cx="4" cy="5" r="1.2"/><circle cx="4" cy="10" r="1.2"/><circle cx="4" cy="15" r="1.2"/>'
 };
 // [đường dẫn (có thể kèm #mốc), tên, biểu tượng]
-const MAIN=[['/index.html','Văn phòng','cube'],['/attention.html','Cần bạn xử lý','check'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
+const MAIN=[['/index.html','Văn phòng','cube'],['/phien.html','Phiên','list'],['/attention.html','Cần bạn xử lý','check'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
 // Công cụ chỉ giữ trang còn dùng. Giao việc/đề xuất, Công việc, Hòm thư, Nội quy, Kiểm tra môi trường đã ẩn khỏi menu (vẫn mở được bằng địa chỉ) chờ xóa hẳn.
 const MORE=[['/home.html','Tổng quan','grid'],['/2d.html','Sơ đồ 2D','map'],['/board.html','Bảng điều hành','board'],['/tinnhan.html','Nhật ký','log'],['/hieusuat.html','Thống kê AI','stat']];
 const here=location.pathname==='/'?'/home.html':location.pathname;
@@ -65,14 +66,14 @@ const titleEl=document.querySelector('title');if(titleEl&&window.MutationObserve
 const setReviewCount=n=>{reviewN=Number(n)||0;titled();n=reviewN;if(!badge)return;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n?n+' mục đang chờ bạn':'';};
 window.VPDock={setReviewCount};
 const attentionReady=window.VPAttention?Promise.resolve():new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/session-attention.js';s.onload=resolve;s.onerror=reject;document.head.append(s);});
-// Thanh phiên bên trái (mọi trang): tự đọc phiên toàn máy và gọi setReviewCount.
-if(!document.getElementById('session-rail')){const css=document.createElement('link');css.rel='stylesheet';css.href='/session-rail.css';document.head.append(css);attentionReady.then(()=>{const s=document.createElement('script');s.src='/session-rail.js';document.head.append(s);}).catch(()=>{});}
+// Thanh phiên bên trái (mọi trang trừ trang có <body data-no-rail>, như trang Phiên vốn đã là danh sách phiên): tự đọc phiên toàn máy và gọi setReviewCount.
+if(!document.getElementById('session-rail')&&!document.body.hasAttribute('data-no-rail')){const css=document.createElement('link');css.rel='stylesheet';css.href='/session-rail.css';document.head.append(css);attentionReady.then(()=>{const s=document.createElement('script');s.src='/session-rail.js';document.head.append(s);}).catch(()=>{});}
 // Khi không có thanh phiên (chưa tải được), thanh điều hướng tự hỏi nhẹ theo chu kỳ.
 const getJson=async url=>{const x=await fetch(url,{cache:'no-store'});if(!x.ok)throw Error(url);return x.json();};
-async function review(){if(document.body.dataset.sessionRail||document.querySelector('[data-attention-page],#peek-list'))return;try{await attentionReady;const d=await window.VPAttention.gather(getJson);const seen=window.VPAttention.readSeen(window.VPAttention.SEEN_SCOPE,localStorage);setReviewCount(window.VPAttention.items(d.state,d.runner,seen).length);}catch{}}
+async function review(){if(document.body.dataset.sessionRail||document.querySelector('[data-attention-page],#peek-list,[data-phien-page]'))return;try{await attentionReady;const d=await window.VPAttention.gather(getJson);const seen=window.VPAttention.readSeen(window.VPAttention.SEEN_SCOPE,localStorage);setReviewCount(window.VPAttention.items(d.state,d.runner,seen).length);}catch{}}
 let projectId=null;
 let generation=null;
-async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();const free=['/harness.html','/attention.html'].includes(location.pathname); // hai trang này dùng được khi chưa chọn dự án
+async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();const free=['/harness.html','/attention.html','/phien.html'].includes(location.pathname); // các trang này dùng được khi chưa chọn dự án
 if(!s.active||!s.ready&&!s.changing){if(free){label.textContent='Chọn folder';path.textContent='Chưa chọn dự án';return;}location.replace('/projects.html');return;}if(generation&&generation!==s.generation&&!free){location.reload();return;}generation=s.generation;projectId=s.active.id;label.textContent=s.active.name;path.textContent=s.active.mode==='demo'?'Bản mẫu':s.active.path;scope.title='Đổi dự án · '+s.active.path;scope.setAttribute('aria-label','Đổi dự án, đang chọn '+s.active.name);}catch{label.textContent='Mất kết nối văn phòng';}}
 leave.onclick=async()=>{leave.disabled=true;try{const r=await fetch('/workspace/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error();location.href='/projects.html';}catch{path.textContent='Chưa rời được dự án; thử lại.';leave.disabled=false;}};
 check();setInterval(check,1500);

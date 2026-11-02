@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phiên · Văn phòng AI</title>
+<link rel="stylesheet" href="/glass.css"><link rel="stylesheet" href="/phien.css">
+<script src="/session-attention.js" defer></script><script src="/workspace-ui.js" defer></script><script src="/phien.js" defer></script></head>
+<body data-no-rail data-phien-page>
+<main class="ph" id="phien">
+ <section class="ph-main" aria-labelledby="ph-title">
+  <header class="ph-head">
+   <h1 id="ph-title">Phiên</h1>
+   <p class="ph-summary" id="ph-summary" role="status">Đang đọc các phiên trên máy…</p>
+  </header>
+  <div class="ph-tools">
+   <div class="ph-tabs" id="ph-tabs" role="group" aria-label="Lọc theo trạng thái"></div>
+   <label class="ph-search"><span class="sr-only">Tìm theo tên phiên, dự án hoặc folder</span><input id="ph-search" type="search" placeholder="Tìm phiên, dự án, folder…" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+  </div>
+  <div class="ph-accounts" id="ph-accounts" role="group" aria-label="Lọc theo tài khoản"></div>
+  <p class="ph-other" id="ph-other" hidden></p>
+  <div class="ph-panel">
+   <div class="ph-cols" aria-hidden="true"><span></span><span>Phiên</span><span>Gần nhất</span><span>Tài khoản</span><span class="r">Phiên con</span><span class="r">Hoạt động</span></div>
+   <div class="ph-list" id="phien-list" aria-label="Danh sách phiên"></div>
+  </div>
+  <p class="ph-foot">Web chỉ đọc nhật ký phiên trên máy này. Trả lời và duyệt quyền làm ngay trong phiên.</p>
+ </section>
+ <aside class="ph-pane" id="ph-pane" aria-label="Chi tiết phiên" hidden></aside>
+</main>
+</body></html>

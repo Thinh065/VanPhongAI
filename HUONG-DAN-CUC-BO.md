@@ -384,3 +384,16 @@ Chỗ bất tiện đã sửa: Tổng quan — bốn "quả cầu" số liệu t
 `verify-home.cjs` thêm kiểm: CSS riêng của trang không có `gradient(`/`backdrop-filter`/màu xanh tím cũ, thanh phiên có nút ẩn/hiện và không dùng `innerHTML`. Ảnh trước/sau nằm ở `.taste-skill/before-<trang>/` và `after-<trang>/` (thư mục bị Git bỏ qua).
 
 Nhóm trang cũ cùng đợt này: `board`, `2d`, `index` (chỉ lớp giao diện, cảnh 3D giữ nguyên), `tongquan`, `hieusuat`, `tinnhan` và ô nhắn tin trong `chat-ui.js` đổi sang token phẳng, bỏ chữ hoa giãn chữ, thêm `<h1>`, hàng/thẻ bấm được có focus bàn phím và viền cam, thêm trạng thái rỗng/lỗi còn thiếu (Tin nhắn báo khi mất kết nối), cột sparkline của Bảng điều hành thu nhỏ để không còn cắt cột "60 phút". Bốn màu điểm của Hiệu suất thành một màu cam ở bốn độ đậm. Còn lại: `board` có cảnh báo `panel-void` (màn cố định 100vh khi dữ liệu ít), `index` nhiều chữ nhỏ của nhãn 3D; `agent/congviec/hopthu/noiquy/environment` (trang ẩn) chưa đụng tới.
+
+## 03/11/2026 — Trang Phiên
+
+Trang mới `/phien.html` (`public/phien.html`, `phien.js`, `phien.css`), mục "Phiên" trên menu chính, dùng được khi chưa chọn dự án. Bố cục theo web mẫu My Office (chế độ 2D), màu theo bộ "data terminal" của `glass.css`.
+
+- Tab Tất cả / Cần bạn / Đang làm / Rảnh, số đếm tính trên danh sách đang lọc (tìm + tài khoản). "Cần bạn" lấy từ `VPAttention.items()` như số trên menu; mục không gắn phiên (Harness, đề xuất) hiện một dòng dẫn sang trang Cần bạn xử lý. Ô tìm theo tên phiên, dự án, folder (phím `/`), chip lọc tài khoản (nhớ trong trình duyệt).
+- Mỗi hàng: chấm trạng thái, tên phiên + dự án và folder chứa nó, nhãn chờ (hổ phách khi cần duyệt quyền/chờ nhập) hoặc dòng gần nhất, tài khoản, số phiên con, thời gian tương đối bằng mono. Không hiện số liệu không có (chi phí, % ngữ cảnh).
+- Bấm hàng mở khung chi tiết bên phải (nhớ qua `location.hash` dạng `#codex:<mã>`; Esc hoặc × đóng): folder đầy đủ, trạng thái, Mở phiên (`/desktop/open-session` scope machine), Đã xem, bốn ô số (tin bạn gửi/phiên trả trong trao đổi đọc được, phiên con, lệnh 1 giờ qua), tab Hội thoại / Phiên con / Hoạt động. ≤ 1100px khung nổi bên phải; ≤ 760px hàng hai dòng, khung phủ màn hình với nút "← Danh sách".
+- Tự làm mới (5 giây) không đổi thứ tự/vị trí hàng khi chuột hoặc focus đang ở trong danh sách: chỉ cập nhật chữ, chấm, thời gian tại chỗ theo ID; thứ tự mới áp khi chuột rời và focus ra ngoài. Bấm hàng luôn mở phiên theo ID; làm mới giữ vị trí cuộn. Tab, tài khoản, ô tìm vẽ lại ngay.
+- Trang có `<body data-no-rail>`: `workspace-ui.js` không nạp thanh phiên trái cho trang đó (cơ chế dùng chung cho trang khác).
+- Máy chủ: mỗi phiên trong `office-server.js` giữ vòng 24 tin trao đổi gần nhất (`talk`, đã che khóa, 700 ký tự/tin); route chỉ đọc `/talk` của văn phòng con trả thêm tin nhắn qua lại với phiên khác, các lần kết thúc lượt, số lệnh/lỗi 1 giờ qua. `/attention/session` hỏi các văn phòng toàn máy qua `/talk` (tham số `limit`, mặc định 12 như thanh phiên, tối đa 24; tổng chữ ≤ 16 000), không có thì lùi về sự kiện chung như cũ.
+
+Kiểm chứng: `tools/verify-phien.cjs` (file giao diện, route, giới hạn, che khóa) bằng nhật ký giả. Thử giao diện bằng `work/phien-ui/fixture.cjs` (HOME giả, cổng 7790); inspector design-taste-frontend `--app` 0 FAIL, 0 WARN ở 1440/768/390.

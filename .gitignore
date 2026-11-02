@@ -19,3 +19,4 @@ work/
 
 # worktree tạm của harness (thợ Codex làm việc ở đây)
 .harness/
+.claude/
