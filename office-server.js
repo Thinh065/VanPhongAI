@@ -80,7 +80,7 @@ const hidden = new Set(CFG.hide || []);
 const agents = [];
 const byKey = {};
 function mark(a, t) { a.mins.add(Math.floor(t / 60000)); if (a.mins.size > 12000) { const cut = Math.floor((now() - 8 * 86400000) / 60000); for (const m of a.mins) if (m < cut) a.mins.delete(m); } }
-function blank(a) { return { ...a, file: null, size: 0, offset: 0, mtime: 0, lastText: "", lastTail: "", lastTextAt: 0, working: false, subActive: 0, mins: new Set(), done: [], tools: [], lastUserAt: 0, ceoLastAt: 0, ceoLastText: "" }; }
+function blank(a) { return { ...a, file: null, size: 0, offset: 0, mtime: 0, lastText: "", lastTail: "", lastTextAt: 0, working: false, subActive: 0, mins: new Set(), done: [], tools: [], talk: [], lastUserAt: 0, ceoLastAt: 0, ceoLastText: "" }; }
 const ceo = blank({ key: "ceo", name: CFG.ownerName, role: "Chủ văn phòng", platform: "human", room: "ceo", journal: "none:ceo", ceo: true, aliases: [CFG.ownerName, "CEO", "Giám đốc"] });
 agents.push(ceo); byKey.ceo = ceo;
 function override(name, id) { return (CFG.staff || []).find((s) => s.match && (String(name).toLowerCase().includes(String(s.match).toLowerCase()) || String(id).startsWith(s.match))); }
@@ -240,9 +240,12 @@ const NOT_HUMAN = /^(<|# AGENTS\.md|This session is being continued|\[Request in
 function ownerSays(a, t, txt) {
   if (t > ceo.ceoLastAt) ceo.ceoLastAt = t;
   a.lastUserText = clip(txt, 400);
+  remember(a, t, true, txt);
   mark(ceo, t);
   pushEvent({ t, kind: "ceo", from: "ceo", to: a.key, title: clip(mask(txt), 110), body: clip(mask(txt), 700) });
 }
+// Trao đổi gần nhất của một phiên cho trang Phiên: tin bạn gửi và tin phiên trả, đã che khóa, tối đa 24 dòng × 700 ký tự.
+function remember(a, t, mine, txt) { if (!a.talk) return; a.talk.push({ t, mine, text: clip(mask(txt), 700) }); if (a.talk.length > 24) a.talk.splice(0, a.talk.length - 24); }
 function keep7(arr) { const cut = now() - 7 * 86400000; while (arr.length && arr[0].t < cut) arr.shift(); }
 
 // ---------- đọc nhật ký Claude Code ----------
@@ -255,7 +258,7 @@ function parseClaude(a, line) {
     mark(a, t);
     if (msg.stop_reason === "end_turn") { a.done.push({ t }); keep7(a.done); }
     for (const c of Array.isArray(msg.content) ? msg.content : []) {
-      if (c.type === "text" && c.text && c.text.trim()) { a.lastText = clip(mask(c.text), 600); a.lastTail = mask(c.text).slice(-500); a.lastTextAt = t; }
+      if (c.type === "text" && c.text && c.text.trim()) { a.lastText = clip(mask(c.text), 600); a.lastTail = mask(c.text).slice(-500); a.lastTextAt = t; remember(a, t, false, c.text); }
       if (c.type === "tool_use") {
         const inp = c.input || {}, n = c.name || "";
         if (/SendMessage|send_message/.test(n)) {
@@ -300,7 +303,7 @@ function parseCodex(a, line) {
   if (j.type === "response_item" || j.type === "event_msg") mark(a, t);
   if (j.type === "response_item" && p.type === "message") {
     const txt = textOfContent(p.content);
-    if (p.role === "assistant" && txt.trim()) { a.lastText = clip(mask(txt), 600); a.lastTail = mask(txt).slice(-500); a.lastTextAt = t; }
+    if (p.role === "assistant" && txt.trim()) { a.lastText = clip(mask(txt), 600); a.lastTail = mask(txt).slice(-500); a.lastTextAt = t; remember(a, t, false, txt); }
     if (p.role === "user" && txt.trim()) {
       const peer = txt.match(/\[PEER MESSAGE[^\]]*\]\s*([^\n(]+)/);
       const body = peer ? txt.slice(txt.indexOf(peer[0]) + peer[0].length) : txt;
@@ -735,6 +738,19 @@ function sse(req, res, set, first) {
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   res.write("data: " + JSON.stringify(first) + "\n\n"); set.add(res); req.on("close", () => set.delete(res));
 }
+// Một phiên cho khung chi tiết của trang Phiên (chỉ đọc): trao đổi gần nhất, tin nhắn với phiên khác, các lần kết thúc lượt, số lệnh 1 giờ qua.
+// Nội dung đã che khóa; tổng chữ hội thoại tối đa 16 000 ký tự, mới nhất được giữ trước.
+function talkOf(id, platform, limit) {
+  const a = agents.find((x) => !x.ceo && x.id === id && x.platform === platform);
+  if (!a) return { found: false };
+  const n = Math.min(Math.max(parseInt(limit, 10) || 12, 1), 24), t = now(), rows = [];
+  let size = 0;
+  for (const r of (a.talk || []).slice(-n).reverse()) { size += r.text.length; if (size > 16000) break; rows.unshift(r); }
+  const msgs = events.filter((e) => e.kind === "msg" && (e.from === a.key || e.to === a.key) && t - e.t < 24 * 3600000).slice(-10)
+    .map((e) => ({ t: e.t, out: e.from === a.key, peer: e.from === a.key ? e.to : e.from, text: clip(String(e.title || ""), 160) }));
+  const hour = a.tools.filter((x) => t - x.t < 3600000);
+  return { found: true, talk: rows, msgs, done: a.done.slice(-10).map((d) => d.t), tools: { hour: hour.length, errors: hour.filter((x) => x.err).length, lastAt: a.tools.length ? a.tools[a.tools.length - 1].t : 0 } };
+}
 function routeChat(req, res, url) {
   chat.handle(req, res, url, { CFG, DATA, agentByKey: (k) => Object.hasOwn(byKey, k) ? byKey[k] : null, onEvent: pushEvent, ht: hopthuNow, groupKey: (k) => groupKeys().get(k) || k }).then((r) => { if (r === false) { res.writeHead(404); res.end(); } }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
 }
@@ -762,6 +778,7 @@ const officeServer = http.createServer((req, res) => {
   if (url.pathname === "/perf-events") return sse(req, res, perfClients, perfNow());
   if (url.pathname === "/perf") return json(res, perfNow());
   if (url.pathname === "/hopthu") return json(res, hopthuNow());
+  if (url.pathname === "/talk") return json(res, talkOf(url.searchParams.get("sessionId"), url.searchParams.get("platform"), url.searchParams.get("limit")));
   if (url.pathname === "/tongquan") return json(res, tongquanNow());
   if (url.pathname === "/docs") return json(res, docsNow());
   if (url.pathname === "/chat/send" && req.method === "POST") { // thợ harness không có hòm thư: báo rõ thay vì lỗi chung

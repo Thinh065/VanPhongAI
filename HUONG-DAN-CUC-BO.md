@@ -372,3 +372,15 @@ Giữ thứ tự Chờ bạn / Đang làm / Rảnh, trong mỗi trạng thái nh
 Kiểm chứng: verify-operations và verify-home đạt; trình duyệt với dữ liệu giả kiểm menu, bàn phím, focus khi polling, lọc kết hợp và lưu qua tải lại, hai folder trùng tên, tìm bằng đường dẫn, số đếm, mở đúng toàn bộ mã phiên qua launcher giả, màn 1440/768/390 không tràn ngang. Không gọi model, không mở phiên Claude hay Harness thật.
 
 Đo giao diện cuối bằng inspector: 0 FAIL ở 1440/768/390 với các ngoại lệ theme kính và bóng của menu/ngăn kéo đã chọn. Ba cảnh báo còn lại thuộc nền màu/viền kính sẵn có và hai danh sách có độ dài khác nhau; giữ nguyên thay vì kéo giãn thẻ rỗng. Ảnh trước/sau và kiểm tra tương tác nằm trong `work/rail-refresh/` (dữ liệu thử, không vào git).
+
+## 03/11/2026 — Trang Phiên
+
+Trang mới `/phien.html` (`public/phien.html`, `phien.js`, `phien.css`), mục "Phiên" trên menu chính, dùng được khi chưa chọn dự án. Bố cục theo web mẫu My Office (chế độ 2D), màu theo bộ "data terminal" của `glass.css`.
+
+- Tab Tất cả / Cần bạn / Đang làm / Rảnh, số đếm tính trên danh sách đang lọc (tìm + tài khoản). "Cần bạn" lấy từ `VPAttention.items()` như số trên menu; mục không gắn phiên (Harness, đề xuất) hiện một dòng dẫn sang trang Cần bạn xử lý. Ô tìm theo tên phiên, dự án, folder (phím `/`), chip lọc tài khoản (nhớ trong trình duyệt).
+- Mỗi hàng: chấm trạng thái, tên phiên + dự án và folder chứa nó, nhãn chờ (hổ phách khi cần duyệt quyền/chờ nhập) hoặc dòng gần nhất, tài khoản, số phiên con, thời gian tương đối bằng mono. Không hiện số liệu không có (chi phí, % ngữ cảnh).
+- Bấm hàng mở khung chi tiết bên phải (nhớ qua `location.hash` dạng `#codex:<mã>`; Esc hoặc × đóng): folder đầy đủ, trạng thái, Mở phiên (`/desktop/open-session` scope machine), Đã xem, bốn ô số (tin bạn gửi/phiên trả trong trao đổi đọc được, phiên con, lệnh 1 giờ qua), tab Hội thoại / Phiên con / Hoạt động. ≤ 1100px khung nổi bên phải; ≤ 760px hàng hai dòng, khung phủ màn hình với nút "← Danh sách".
+- Trang có `<body data-no-rail>`: `workspace-ui.js` không nạp thanh phiên trái cho trang đó (cơ chế dùng chung cho trang khác).
+- Máy chủ: mỗi phiên trong `office-server.js` giữ vòng 24 tin trao đổi gần nhất (`talk`, đã che khóa, 700 ký tự/tin); route chỉ đọc `/talk` của văn phòng con trả thêm tin nhắn qua lại với phiên khác, các lần kết thúc lượt, số lệnh/lỗi 1 giờ qua. `/attention/session` hỏi các văn phòng toàn máy qua `/talk` (tham số `limit`, mặc định 12 như thanh phiên, tối đa 24; tổng chữ ≤ 16 000), không có thì lùi về sự kiện chung như cũ.
+
+Kiểm chứng: `tools/verify-phien.cjs` (file giao diện, route, giới hạn, che khóa) bằng nhật ký giả. Thử giao diện bằng `work/phien-ui/fixture.cjs` (HOME giả, cổng 7790); inspector design-taste-frontend `--app` 0 FAIL, 0 WARN ở 1440/768/390.

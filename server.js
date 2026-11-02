@@ -123,7 +123,7 @@ function headers(req,res){
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
  if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){res.writeHead(415);res.end('JSON required');return false;}return true;
 }
-const assets=new Map([['/session-rail.js',['session-rail.js','text/javascript; charset=utf-8']],['/session-rail.css',['session-rail.css','text/css; charset=utf-8']],['/attention.html',['attention.html','text/html; charset=utf-8']],['/attention.js',['attention.js','text/javascript; charset=utf-8']],['/session-attention.js',['session-attention.js','text/javascript; charset=utf-8']],['/operations.css',['operations.css','text/css; charset=utf-8']],['/harness.html',['harness.html','text/html; charset=utf-8']],['/harness.js',['harness.js','text/javascript; charset=utf-8']],['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
+const assets=new Map([['/session-rail.js',['session-rail.js','text/javascript; charset=utf-8']],['/session-rail.css',['session-rail.css','text/css; charset=utf-8']],['/attention.html',['attention.html','text/html; charset=utf-8']],['/attention.js',['attention.js','text/javascript; charset=utf-8']],['/session-attention.js',['session-attention.js','text/javascript; charset=utf-8']],['/operations.css',['operations.css','text/css; charset=utf-8']],['/harness.html',['harness.html','text/html; charset=utf-8']],['/harness.js',['harness.js','text/javascript; charset=utf-8']],['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']],['/phien.html',['phien.html','text/html; charset=utf-8']],['/phien.js',['phien.js','text/javascript; charset=utf-8']],['/phien.css',['phien.css','text/css; charset=utf-8']]]);
 async function handle(req,res){
  if(!headers(req,res))return;
  const url=new URL(req.url,'http://localhost:'+PORT);
@@ -231,11 +231,20 @@ async function handle(req,res){
   return json(res,200,{now:s.now,sessions,sessionAsks:s.sessionAsks||[],accounts:s.accounts});
  }
  if(url.pathname==='/attention/session'&&req.method==='GET'){
-  // Trao đổi gần nhất của một phiên cho khung chi tiết của thanh phiên: tin bạn gửi và tin phiên trả, tối đa 12 dòng.
+  // Trao đổi gần nhất của một phiên cho khung chi tiết (thanh phiên, trang Phiên): tin bạn gửi và tin phiên trả (mặc định 12, tối đa 24 dòng),
+  // tin nhắn qua lại với phiên khác, các lần kết thúc lượt và số lệnh 1 giờ qua. Hỏi văn phòng toàn máy đang giữ phiên (/talk); không có thì lùi về sự kiện chung.
   const s=await machineState(),session=(s.sessions||[]).find(x=>x.sessionId===url.searchParams.get('sessionId')&&x.platform===url.searchParams.get('platform'));
   if(!session)return json(res,404,{error:'Phiên không còn trong nhật ký trên máy.'});
-  const rows=(s.events||[]).filter(e=>e.from===session.key||(e.from==='ceo'&&e.to===session.key)).sort((a,b)=>a.t-b.t).slice(-12).map(e=>({t:e.t,mine:e.from==='ceo',text:String(e.body||e.title||'')}));
-  return json(res,200,{events:rows});
+  const limit=Math.min(Math.max(parseInt(url.searchParams.get('limit'),10)||12,1),24),q='/talk?platform='+encodeURIComponent(session.platform)+'&sessionId='+encodeURIComponent(session.sessionId)+'&limit='+limit;
+  let talk=null;
+  for(const w of machines.values()){try{const r=await fetch('http://127.0.0.1:'+w.port+q,{signal:AbortSignal.timeout(4000)});const d=r.ok?await r.json():null;if(d&&d.found){talk=d;break;}}catch{}}
+  const names=new Map((s.sessions||[]).map(x=>[x.key,x.name]));
+  if(!talk){
+   const rows=(s.events||[]).filter(e=>e.from===session.key||(e.from==='ceo'&&e.to===session.key)).sort((a,b)=>a.t-b.t).slice(-limit).map(e=>({t:e.t,mine:e.from==='ceo',text:String(e.body||e.title||'')}));
+   return json(res,200,{events:rows,messages:[],done:[],tools:null});
+  }
+  const messages=(talk.msgs||[]).map(m=>({t:m.t,out:!!m.out,peer:names.get(m.peer)||'Phiên khác',text:String(m.text||'')}));
+  return json(res,200,{events:(talk.talk||[]).map(r=>({t:r.t,mine:!!r.mine,text:String(r.text||'')})),messages,done:(talk.done||[]).filter(Number.isFinite),tools:talk.tools||null});
  }
  if(url.pathname==='/workspace/status')return json(res,200,{active,changing,generation,ready:!!worker,error:lastError,recent:recent(),history:history()});
  if(url.pathname==='/desktop/status'&&req.method==='GET')return json(res,200,{available:programs().available});
