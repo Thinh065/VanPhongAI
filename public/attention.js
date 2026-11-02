@@ -28,7 +28,7 @@
       const sig = JSON.stringify(items.map(i => [i.id, i.title, i.label])); if (sig === signature) return; signature = sig;
       // Thẻ nhỏ trên văn phòng 3D chỉ hiện khi có việc; số đếm luôn nằm trên thanh điều hướng.
       document.getElementById('attention-peek').hidden = !items.length;
-      peek.replaceChildren(...items.slice(0, 3).map(i => { const a = el('a', 'peek-row', i.title); a.href = '/attention.html'; a.append(el('small', null, [i.session?.project, i.label, age(i.since)].filter(Boolean).join(' · '))); return a; }));
+      peek.replaceChildren(...items.slice(0, 3).map(i => { const a = el('a', 'peek-row', i.title); a.href = '/attention.html'; a.title = i.session?.folder || i.text || ''; a.append(el('small', null, [i.session?.name || i.session?.project, i.session?.project, age(i.since)].filter(Boolean).join(' · '))); return a; }));
       document.querySelector('#attention-peek h2').textContent = 'Cần bạn xử lý · ' + items.length; return;
     }
     const folders = new Set(items.map(i => i.session?.folder || i.session?.project).filter(Boolean));
@@ -41,18 +41,19 @@
     $('attention-all-seen').onclick = () => { try { window.VPAttention.markAllSeen(clearable, localStorage); dispatchEvent(new Event('vp-attention-change')); feedback('Đã ẩn ' + clearable.length + ' mục. Phiên vẫn còn trong danh sách Từng phiên AI.'); draw(); } catch { feedback('Trình duyệt chưa cho lưu mục đã xem.', true); } };
     // Polling must not remove a button while somebody is using the keyboard.
     if (!$('attention-list').contains(document.activeElement)) $('attention-list').replaceChildren(...(visible.length ? visible.map(i => {
-      const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'); top.append(el('strong', null, i.title), el('span', 'ops-state ' + i.kind, i.label));
+      const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'), title = el('p', null, i.text || i.title); top.append(title, el('span', 'ops-state ' + i.kind, i.label));
       const actions = el('div', 'ops-actions');
       if (i.session) actions.append(action(i.session));
       else if (i.href) { const a = el('a', 'btn-soft', i.kind === 'harness' ? 'Xem harness' : 'Xem đề xuất'); a.href = i.href; actions.append(a); }
       if (i.kind === 'reply' || i.kind === 'question') { const b = el('button', 'ops-dismiss', 'Đã xem'); b.type = 'button'; b.onclick = () => markSeen(seen, i.id, b); actions.append(b); }
-      li.append(top, el('div', 'ops-meta', [i.session?.project, i.session && tool(i.session), age(i.since), i.exact ? '' : 'suy từ nhật ký'].filter(Boolean).join(' · ')));
-      if (i.session?.folder) li.append(el('div', 'ops-path', i.session.folder));
-      li.append(el('p', null, i.text), actions); return li;
+      const project = i.session?.project || '', name = i.title || project;
+      const meta = el('div', 'ops-meta', [name, project && name !== project ? project : '', age(i.since)].filter(Boolean).join(' · '));
+      title.title = [i.session?.folder, i.exact ? '' : 'Trạng thái suy từ nhật ký'].filter(Boolean).join('\n');
+      li.append(top, meta, actions); return li;
     }) : [el('li', 'ops-empty', items.length ? 'Không có mục khớp bộ lọc.' : 'Mọi phiên đang làm việc hoặc đã được bạn xem.')]));
     const sessions = (state.sessions || []).filter(a => norm(a.name + ' ' + a.lastText + ' ' + a.sessionId + ' ' + a.project + ' ' + (a.folder || '')).includes(q)).sort((a, b) => (b.status === 'active') - (a.status === 'active') || b.lastActive - a.lastActive);
     $('session-count').textContent = sessions.length + ' phiên';
-    if (!$('session-list').contains(document.activeElement)) $('session-list').replaceChildren(...(sessions.length ? sessions.map(a => { const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'), actions = el('div', 'ops-actions'); top.append(el('strong', null, a.name), el('span', 'ops-state ' + (a.status === 'active' ? 'live' : ''), a.status === 'active' ? 'Đang làm' : 'Rảnh')); actions.append(action(a)); li.append(top, el('div', 'ops-meta', a.project + ' · ' + tool(a) + ' · ' + age(a.lastActive))); if (a.folder) li.append(el('div', 'ops-path', a.folder)); li.append(el('p', null, a.lastText || 'Chưa có trạng thái'), actions); return li; }) : [el('li', 'ops-empty', q ? 'Không có phiên khớp từ tìm.' : 'Chưa có phiên Claude hay Codex nào trong 24 giờ qua.')]));
+    if (!$('session-list').contains(document.activeElement)) $('session-list').replaceChildren(...(sessions.length ? sessions.map(a => { const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'), actions = el('div', 'ops-actions'), title = el('strong', null, a.name); title.title = [a.lastText, a.sessionId, a.folder].filter(Boolean).join('\n'); top.append(title, el('span', 'ops-state ' + (a.status === 'active' ? 'live' : ''), a.status === 'active' ? 'Đang làm' : 'Rảnh')); actions.append(action(a)); li.append(top, el('div', 'ops-meta', a.project + ' · ' + age(a.lastActive)), actions); return li; }) : [el('li', 'ops-empty', q ? 'Không có phiên khớp từ tìm.' : 'Chưa có phiên Claude hay Codex nào trong 24 giờ qua.')]));
     $('attention-updated').textContent = error || 'Mọi dự án trên máy · cập nhật lúc ' + new Date(lastDataAt).toLocaleTimeString('vi-VN') + '. Thông báo trực tiếp cần được bật trước. Codex chỉ báo trực tiếp lúc xong lượt; yêu cầu duyệt quyền Codex vẫn có thể bị bỏ sót.';
   }
   async function refresh() { if (busy) return; busy = true; try { const d = await window.VPAttention.gather(api); state = d.state; runner = d.runner; lastDataAt = Date.now(); error = ''; draw(); } catch { error = 'Mất kết nối · dữ liệu dưới đây có thể đã cũ.'; if (page) $('attention-updated').textContent = error; if (peek) { signature = ''; peek.replaceChildren(el('p', null, error)); } } finally { busy = false; } }

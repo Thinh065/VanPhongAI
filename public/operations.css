@@ -1,22 +1,22 @@
 /* Cần bạn xử lý, Harness và thẻ nhỏ trên văn phòng 3D. Phẳng: khối tách bằng một bậc sáng + viền 1px, bán kính 8/6px, không kính, không bóng. */
 .ops{max-width:1320px;margin:0 auto;padding:24px 24px 40px;font:14px/1.5 var(--font)}
-.ops h1{font-size:24px;line-height:1.3;margin:0 0 6px;font-weight:650}
-.ops h2{font-size:16px;margin:0;font-weight:600}
+.ops h1{font-size:var(--fs-title);line-height:1.3;margin:0 0 var(--sp-1);font-weight:600}
+.ops h2{font-size:var(--fs-section);margin:0;font-weight:600}
 .ops p{margin:6px 0;color:var(--muted)}
 .ops-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px}
 .ops-head a{flex:none}
-.ops-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+.ops-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:var(--sp-4);align-items:stretch}
 .ops-panel{background:var(--surface-1);border:1px solid var(--edge-soft);border-radius:8px;min-width:0}
 .ops-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--edge-soft)}
 .ops-count{font:13px var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
 .ops-list{list-style:none;margin:0;padding:0}
-.ops-row{padding:16px 20px;border-bottom:1px solid var(--edge-soft);overflow-wrap:anywhere}
+.ops-row{padding:var(--sp-3) 20px;border-bottom:1px solid var(--edge-soft);overflow-wrap:anywhere}
 .ops-row:last-child{border-bottom:0}
 .ops-row-top{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
 .ops-row strong{font-weight:600}
-.ops-meta{font-size:13px;color:var(--faint);margin:4px 0}
+.ops-meta{font-size:var(--fs-meta);color:var(--muted);margin:var(--sp-1) 0 0}
 /* Nhãn trạng thái: nền nhạt cùng màu chữ, không viền. Mặc định hổ phách (chờ bạn); .live xanh lá (đang làm); .reply xanh nhạt (đã xong lượt). */
-.ops-state{display:inline-flex;align-items:center;flex:none;white-space:nowrap;min-height:24px;padding:0 10px;border-radius:6px;background:var(--warn-soft);font-size:12px;font-weight:600;color:var(--warn)}
+.ops-state{display:inline-flex;align-items:center;flex:none;white-space:nowrap;min-height:24px;padding:0 10px;border-radius:6px;background:var(--warn-soft);font-size:var(--fs-meta);font-weight:600;color:var(--warn)}
 .ops-state.live{background:var(--live-soft);color:var(--live)}
 .ops-state.reply{background:var(--live-soft);color:var(--done)}
 .ops-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
@@ -24,7 +24,7 @@
 .ops-empty{padding:24px 20px;color:var(--muted)}
 #harness-feedback:empty{display:none}
 .ops-error{color:var(--bad)!important;min-height:22px}
-.ops-info{font-size:13px;color:var(--faint)!important}
+.ops-info{font-size:var(--fs-meta);color:var(--muted)!important}
 .ops-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .ops input:not([type=checkbox]),.ops textarea,.ops select{width:100%;border:1px solid var(--edge);border-radius:6px;background:var(--surface-1);color:var(--text);padding:8px 12px;font:inherit;min-height:40px}
 .ops input::placeholder,.ops textarea::placeholder{color:var(--faint);opacity:1}
@@ -46,10 +46,10 @@
 .ops-folder-row button{background:none;color:var(--text);border:0;min-height:40px;font:inherit;cursor:pointer;text-align:left}
 .ops-folder-row button:first-child{overflow-wrap:anywhere}
 .ops-folder-row button:last-child{color:var(--accent-hue);flex:none}
-.ops-path{overflow-wrap:anywhere;font-size:12px;line-height:1.5;color:var(--faint);user-select:all;margin:4px 0 6px}
+.ops-path{overflow-wrap:anywhere;font-size:var(--fs-meta);line-height:1.5;color:var(--muted);user-select:all;margin:var(--sp-1) 0 var(--sp-2)}
 .ops-steps{list-style:none;margin:0;padding:20px;display:grid;gap:14px}
 .ops-steps strong{display:block;margin-bottom:2px}
-.ops-steps span{color:var(--muted);font-size:13px}
+.ops-steps span{color:var(--muted);font-size:var(--fs-meta)}
 .ops-runs{margin-top:0}
 .ops-harness .ops-runs{margin-top:0}
 .ops-more{border-top:1px solid var(--edge-soft)}
@@ -58,8 +58,8 @@
 .ops-more .ops-steps{padding-top:0}
 .ops-more>p{padding:0 20px 16px;margin:0}
 .ops-progress{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.ops-progress span{padding:2px 8px;border:1px solid var(--edge-soft);border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:12px}
-.ops-note{padding:12px 20px;border-top:1px solid var(--edge-soft);font-size:13px;color:var(--faint)}
+.ops-progress span{padding:2px 8px;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:var(--fs-meta)}
+.ops-note{padding:12px 20px;border-top:1px solid var(--edge-soft);font-size:var(--fs-meta);color:var(--muted);text-wrap:pretty}
 .ops-head-actions{display:flex;align-items:center;gap:8px}
 .ops-dismiss{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;padding:6px 12px;min-height:40px;border-radius:6px}
 .ops-dismiss:hover{color:var(--text);background:var(--surface-2)}
@@ -70,13 +70,26 @@
 .ops-row:hover{background:color-mix(in srgb,var(--surface-2) 55%,transparent)}
 /* Thẻ nhỏ góc phải trên văn phòng 3D: một thứ nổi lên nên có viền và một bóng nhẹ. */
 #attention-peek{position:fixed;right:20px;bottom:20px;z-index:11;width:300px;max-width:calc(100vw - 40px);max-height:45vh;overflow:auto;background:var(--surface-2);border:1px solid var(--edge);border-left:2px solid var(--warn);border-radius:8px;box-shadow:0 12px 28px rgba(0,0,0,.4);padding:14px 16px;font:14px/1.45 var(--font)}
-#attention-peek h2{font-size:15px;margin:0 0 10px}
+#attention-peek h2{font-size:var(--fs-section);margin:0 0 10px}
 #attention-peek>a{display:block;margin-top:10px;color:var(--muted);text-decoration:none;min-height:40px;padding:10px 0}
 #attention-peek>a:hover{color:var(--text)}
 #peek-list .peek-row{display:block;color:var(--text);text-decoration:none;padding:9px 0;border-bottom:1px solid var(--edge-soft)}
 #peek-list .peek-row:hover{background:var(--surface-3)}
-#peek-list small{display:block;color:var(--faint);font-size:12px}
+#peek-list small{display:block;color:var(--muted);font-size:var(--fs-meta)}
 #peek-list p{margin:0;color:var(--muted)}
+[data-attention-page] .ops-grid{align-items:stretch}
+[data-attention-page] .ops-grid>.ops-panel{min-height:0}
+[data-attention-page] #attention-list .ops-row{display:grid;gap:var(--sp-1)}
+[data-attention-page] #attention-list .ops-row-top strong,[data-attention-page] #session-list .ops-row-top strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-attention-page] .ops-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-attention-page] #attention-list p{margin:0;color:var(--muted);font-size:var(--fs-body);text-wrap:pretty}
+[data-attention-page] #attention-list .ops-row-top p{min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--text)}
+[data-attention-page] #attention-list .ops-actions,[data-attention-page] #session-list .ops-actions{margin-top:var(--sp-2)}
+.ops-harness .ops-grid{align-items:stretch}
+.ops-harness .ops-grid>.ops-panel{height:100%}
+.ops-harness .ops-progress{display:none}
+.ops-harness .ops-row-top strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ops-harness .ops-meta{font-size:var(--fs-meta)}
 @media(max-width:900px){
   .ops-grid{grid-template-columns:1fr}
   .ops{padding:20px 16px}
