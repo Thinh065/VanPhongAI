@@ -638,8 +638,22 @@ function showGroup() {
   }
 }
 function removeBot(k) { const b = bots[k]; if (!b) return; scene.remove(b.g); dropItem(b.item); dropItem(b.sayItem); delete bots[k]; if (selected === k) { selected = null; $("card").style.display = "none"; } }
+// Phiên đang chạy ở dự án khác (bản đọc toàn máy): vào studio theo nền tảng, chỉ để xem, không nhắn từ đây.
+let others = [], guestKeys = new Set();
+async function pullOthers() { try { const r = await fetch("/attention/state", { cache: "no-store" }); if (r.ok) others = (await r.json()).sessions || []; } catch {} }
+pullOthers(); setInterval(pullOthers, 5000);
+function guestsFor(s) {
+  const own = new Set(s.agents.map((a) => a.key));
+  return others.filter((o) => (o.status === "active" || o.status === "idle") && !own.has(o.key) && (o.platform === "claude" || o.platform === "codex")).map((o) => ({
+    key: o.key, sessionId: o.sessionId, name: o.name, role: "Dự án " + (o.project || "khác"), platform: o.platform, room: o.platform, where: o.platform,
+    status: o.status, flag: null, lastText: o.lastText, lastTextAt: o.lastTextAt, lastActive: o.lastActive, sub: o.sub || 0, guest: o.project || "khác",
+  }));
+}
 function apply(s) {
-  last = s;
+  const guests = guestsFor(s);
+  s = { ...s, agents: [...s.agents, ...guests] }; last = s;
+  for (const k of guestKeys) if (!guests.some((g) => g.key === k)) removeBot(k); // phiên dự án khác nghỉ thì rời văn phòng
+  guestKeys = new Set(guests.map((g) => g.key));
   for (const a of s.agents) if (a.archived && bots[a.key]) removeBot(a.key); // phiên đã lưu trữ rời văn phòng (các trang khác cũng ẩn)
   const A = s.agents.filter((a) => !a.archived), staff = A.filter((a) => a.platform !== "human");
   $("clock").textContent = new Date(s.now).toLocaleTimeString("vi-VN", { hour12: false });
@@ -659,9 +673,10 @@ function apply(s) {
   s.sys.containers.forEach((c, i) => { const ok = c.state === "running" && !/unhealthy|Restarting/i.test(c.status); if (c.retired) return racks[i]?.leds.forEach((l) => l.material.color.setHex(0x23262b)); racks[i]?.leds.forEach((l, j) => l.material.color.setHex(ok ? (Math.random() > .25 || j % 2 ? 0x7ccf9b : 0x2f6b48) : (j % 2 ? 0xe8a39b : 0x5a2b27))); });
   let q = 0;
   for (const a of A) {
-    const fresh = seatFor(a);
+    const fresh = seatFor(a), born = !bots[a.key];
     const b = bots[a.key] || (bots[a.key] = makeBot(a));
-    if (fresh && !first) say(b, "Nhân viên mới", `Chào cả phòng, em là ${short(a.name)} (${a.platform === "codex" ? "Codex" : "Claude"}), vừa vào làm.`, "#ef8a5f", 20000);
+    if (born && a.guest) b.saidAt = a.lastTextAt; // phiên dự án khác vào lặng lẽ, chỉ nói khi có câu mới
+    if (fresh && !first && !a.guest) say(b, "Nhân viên mới", `Chào cả phòng, em là ${short(a.name)} (${a.platform === "codex" ? "Codex" : "Claude"}), vừa vào làm.`, "#ef8a5f", 20000);
     const p = a.where === "dev" ? DEV_SEAT : a.where === "g1q" ? G1Q[Math.min(q++, G1Q.length - 1)] : (HOME[a.key] || [600, 400]);
     b.target.set(X(p[0]), 0.14, Z(p[1]) + (a.where === "dev" || a.where === "g1q" ? 0 : -0.6));
     if (b.meet && meet && a.where === "dev") { leave(a.key, meet); delete meet.slots[a.key]; meet.members = meet.members.filter((x) => x !== a.key); }
@@ -701,6 +716,7 @@ function showCard() {
   const st = a.harness && a.flag ? (a.flag === "blocked" ? "cần người duyệt" : "chờ tới lượt") : a.flag === "blocked" ? "bị chặn" : a.flag === "waiting" ? `chờ lượt DEV #${a.queuePos || ""}` : a.where === "dev" ? "đang trên DEV" : { active: "đang làm", idle: "đang rảnh", away: "nghỉ lâu", offline: "không đọc được nhật ký" }[a.status];
   info.append(h("div", "m", `${a.role} · ${a.platform === "codex" ? "Codex" : a.platform === "claude" ? "Claude" : "Người"} · ${st} · hoạt động ${ago(a.lastActive)} trước`));
   if (a.lastText) info.appendChild(h("p", "", "“" + a.lastText + "”"));
+  if (a.guest) { c.querySelector(".chat")?.remove(); const go = h("a", "m", "Mở ở trang Phiên →"); go.href = "/phien.html#" + a.platform + ":" + encodeURIComponent(a.sessionId || ""); info.appendChild(go); return; }
   window.ChatBox && ChatBox.mount(c, a);
 }
 window.thuTin = (from, to, title, kind = "msg") => handle({ t: Date.now(), kind, from, to, title }, true); // thử hiệu ứng tin nhắn

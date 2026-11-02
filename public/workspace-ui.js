@@ -22,10 +22,11 @@ const ICON={
  list:'<path d="M8 5h9M8 10h9M8 15h9"/><circle cx="4" cy="5" r="1.2"/><circle cx="4" cy="10" r="1.2"/><circle cx="4" cy="15" r="1.2"/>'
 };
 // [đường dẫn (có thể kèm #mốc), tên, biểu tượng]
-const MAIN=[['/index.html','Văn phòng','cube'],['/phien.html','Phiên','list'],['/attention.html','Cần bạn xử lý','check'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
+const MAIN=[['/index.html','Văn phòng','cube'],['/phien.html','Phiên','list'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
 // Công cụ chỉ giữ trang còn dùng. Giao việc/đề xuất, Công việc, Hòm thư, Nội quy, Kiểm tra môi trường đã ẩn khỏi menu (vẫn mở được bằng địa chỉ) chờ xóa hẳn.
 const MORE=[['/home.html','Tổng quan','grid'],['/2d.html','Sơ đồ 2D','map'],['/board.html','Bảng điều hành','board'],['/tinnhan.html','Nhật ký','log'],['/hieusuat.html','Thống kê AI','stat']];
-const here=location.pathname==='/'?'/home.html':location.pathname;
+// Cần bạn xử lý (mục Harness, đề xuất sửa mã) gộp dưới mục Phiên: đánh dấu Phiên khi đang ở đó.
+const here=location.pathname==='/'?'/home.html':location.pathname==='/attention.html'?'/phien.html':location.pathname;
 const pick=(list)=>{ // trong cả hai nhóm chỉ một mục được đánh dấu: ưu tiên mục khớp cả #mốc, rồi mục không có #mốc
  const all=list.filter(([h])=>h.split('#')[0]===here);
  return all.find(([h])=>h.includes('#')&&h.split('#')[1]===location.hash.slice(1))||all.find(([h])=>!h.includes('#'))||null;
@@ -47,7 +48,7 @@ box.append(scope);
 let badge=null;
 const group=(items,cls,name,title)=>{const g=el('div','ws-group '+cls);g.setAttribute('role','group');g.setAttribute('aria-label',name);if(title)g.append(el('p','ws-label',title));
  for(const it of items){const [href,text,ic]=it,a=el('a','ws-link');a.href=href;a.append(icon(ic),el('span',null,text));if(it===current)a.setAttribute('aria-current','page');
-  if(text==='Cần bạn xử lý'){badge=el('b','ws-badge');badge.hidden=true;badge.id='nav-review-count';a.append(badge);}g.append(a);}
+  if(text==='Phiên'){badge=el('b','ws-badge');badge.hidden=true;badge.id='nav-review-count';a.append(badge);}g.append(a);}
  box.append(g);};
 group(MAIN,'ws-main','Trang chính');const extras=el('details','ws-tools'),toolsLabel=el('summary',null,'Công cụ');extras.append(toolsLabel);group(MORE,'ws-more','Công cụ');extras.append(box.lastElementChild);box.append(extras);
 const end=el('div','ws-end');const leave=el('button','ws-leave','Rời dự án');leave.type='button';leave.title='Dừng theo dõi dự án này; các phiên AI vẫn chạy';end.append(leave);box.append(end);
@@ -58,7 +59,7 @@ fit();wide.addEventListener('change',fit);
 if(window.ResizeObserver)new ResizeObserver(setH).observe(bar);addEventListener('resize',setH);
 document.addEventListener('click',e=>{if(!wide.matches&&menu.open&&!menu.contains(e.target))menu.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wide.matches&&menu.open){menu.open=false;summary.focus();}});
-// Số mục chờ bạn trên mục "Cần bạn xử lý"; tiêu đề tab cũng mang số đếm, để thấy "(3) …" kể cả khi đang ở tab khác.
+// Số mục chờ bạn trên mục "Phiên"; tiêu đề tab cũng mang số đếm, để thấy "(3) …" kể cả khi đang ở tab khác.
 let reviewN=0;
 const titled=()=>{const want=(reviewN?'('+(reviewN>99?'99+':reviewN)+') ':'')+document.title.replace(/^\(\d+\+?\)\s*/,'');if(document.title!==want)document.title=want;};
 // Văn phòng 3D, bảng điều hành… tự đặt lại tiêu đề mỗi lần làm mới; giữ số đếm ở đầu tiêu đề.
