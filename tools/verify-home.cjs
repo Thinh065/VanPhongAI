@@ -91,8 +91,10 @@ async function railDom() {
   first.button.onclick();
   assert.equal(first.mem.get('vp-rail:collapsed'), '0'); assert.equal(first.button.attributes['aria-label'], 'Ẩn thanh phiên'); assert.equal(first.rail.inert, false);
   const row = find(first.body, 'srail-item')[0];
-  assert.equal(row.children.length, 2, 'phiên chỉ có tên và một dòng phụ');
-  assert.equal(row.children[1].textContent, 'Chờ duyệt quyền · 2 phút');
+  const av = row.children[0], lines = Array.from(row.children).slice(1);
+  assert.equal(av.attributes['aria-hidden'], 'true', 'ô chữ cái chỉ để trang trí'); assert.match(av.className, /srail-av claude/);
+  assert.equal(lines.length, 2, 'phiên chỉ có tên và một dòng phụ');
+  assert.equal(lines[1].textContent, 'Chờ duyệt quyền · 2 phút');
   assert.ok(row.title.includes('Claude') && row.title.includes('id-1'), 'nền tảng và mã phiên còn trong tooltip');
   const folder = find(first.body, 'srail-folder-heading')[0]; assert.equal(folder.textContent, 'Folder'); assert.equal(folder.title, 'C:/fixture/Folder · 1 phiên');
   assert.equal(find(first.body, 'srail-folder-path').length, 0);
