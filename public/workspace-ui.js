@@ -20,11 +20,13 @@ const ICON={
  env:'<circle cx="10" cy="10" r="6.5"/><path d="M10 6.5v4l2.5 1.5"/>',
  stat:'<path d="M4 16V9M10 16V4M16 16v-5"/>',
  list:'<path d="M8 5h9M8 10h9M8 15h9"/><circle cx="4" cy="5" r="1.2"/><circle cx="4" cy="10" r="1.2"/><circle cx="4" cy="15" r="1.2"/>'
+ ,search:'<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>', bell:'<path d="M4 14h12l-1.5-2V8a4.5 4.5 0 0 0-9 0v4zM8 16a2 2 0 0 0 4 0"/>'
 };
 // [đường dẫn (có thể kèm #mốc), tên, biểu tượng]
 const MAIN=[['/index.html','Văn phòng','cube'],['/phien.html','Phiên','list'],['/harness.html','Harness','lanes'],['/taikhoan.html','Tài khoản AI','person']];
 // Công cụ chỉ giữ trang còn dùng. Giao việc/đề xuất, Công việc, Hòm thư, Nội quy, Kiểm tra môi trường đã ẩn khỏi menu (vẫn mở được bằng địa chỉ) chờ xóa hẳn.
 const MORE=[['/home.html','Tổng quan','grid'],['/2d.html','Sơ đồ 2D','map'],['/board.html','Bảng điều hành','board'],['/tinnhan.html','Nhật ký','log'],['/hieusuat.html','Thống kê AI','stat']];
+window.VPWorkspacePages=MAIN.concat(MORE).map(([href,name])=>[href,name]);
 // Cần bạn xử lý (mục Harness, đề xuất sửa mã) gộp dưới mục Phiên: đánh dấu Phiên khi đang ở đó.
 const here=location.pathname==='/'?'/home.html':location.pathname==='/attention.html'?'/phien.html':location.pathname;
 const pick=(list)=>{ // trong cả hai nhóm chỉ một mục được đánh dấu: ưu tiên mục khớp cả #mốc, rồi mục không có #mốc
@@ -52,7 +54,10 @@ const group=(items,cls,name,title)=>{const g=el('div','ws-group '+cls);g.setAttr
  box.append(g);};
 group(MAIN,'ws-main','Trang chính');const extras=el('details','ws-tools'),toolsLabel=el('summary',null,'Công cụ');extras.append(toolsLabel);group(MORE,'ws-more','Công cụ');extras.append(box.lastElementChild);box.append(extras);
 const end=el('div','ws-end');const leave=el('button','ws-leave','Rời dự án');leave.type='button';leave.title='Dừng theo dõi dự án này; các phiên AI vẫn chạy';end.append(leave);box.append(end);
-menu.append(summary,box);bar.append(brand,menu);document.body.prepend(bar);
+menu.append(summary,box);
+const quick=el('button','ws-link ws-quick','');quick.type='button';quick.id='ws-quick-jump';quick.title='Tìm nhanh (Ctrl+K)';quick.setAttribute('aria-label','Mở tìm nhanh');quick.append(icon('search'));
+const notify=el('button','ws-link ws-quick','');notify.type='button';notify.id='ws-notify-toggle';notify.title='Bật thông báo trên máy';notify.setAttribute('aria-label','Bật thông báo trên máy');notify.append(icon('bell'));
+bar.append(brand,menu,quick,notify);document.body.prepend(bar);
 const wide=matchMedia('(min-width: 1101px)');const fit=()=>{menu.open=wide.matches;setH();};
 const setH=()=>{document.documentElement.style.setProperty('--ws-h',bar.offsetHeight+'px');}; // --ws-l do thanh phiên bên trái đặt
 fit();wide.addEventListener('change',fit);
@@ -67,6 +72,7 @@ const titleEl=document.querySelector('title');if(titleEl&&window.MutationObserve
 const setReviewCount=n=>{reviewN=Number(n)||0;titled();n=reviewN;if(!badge)return;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n?n+' mục đang chờ bạn':'';};
 window.VPDock={setReviewCount};
 const attentionReady=window.VPAttention?Promise.resolve():new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/session-attention.js';s.onload=resolve;s.onerror=reject;document.head.append(s);});
+attentionReady.then(()=>{const s=document.createElement('script');s.src='/quick-jump.js';document.head.append(s);}).catch(()=>{});
 // Thanh phiên bên trái (mọi trang trừ trang có <body data-no-rail>, như trang Phiên vốn đã là danh sách phiên): tự đọc phiên toàn máy và gọi setReviewCount.
 if(!document.getElementById('session-rail')&&!document.body.hasAttribute('data-no-rail')){const css=document.createElement('link');css.rel='stylesheet';css.href='/session-rail.css';document.head.append(css);attentionReady.then(()=>{const s=document.createElement('script');s.src='/session-rail.js';document.head.append(s);}).catch(()=>{});}
 // Khi không có thanh phiên (chưa tải được), thanh điều hướng tự hỏi nhẹ theo chu kỳ.
