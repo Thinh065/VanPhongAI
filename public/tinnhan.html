@@ -43,7 +43,7 @@ main{padding:14px 18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap
 "use strict";
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-const PCOL = { codex: "#3f8fd9", claude: "#d9734a", human: "#ef8a5f" };
+const PCOL = { codex: "#3f8fd9", claude: "#d9734a", human: "#ff8a5b" };
 const hm = (ms) => new Date(ms).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
 let who = "all", last = null, sig = "";
 function render(s) {

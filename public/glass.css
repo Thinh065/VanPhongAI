@@ -6,15 +6,18 @@
 :root {
   color-scheme: dark;
   /* Nền và bề mặt: mỗi bậc sáng hơn một chút, không viền đậm, không bóng (trừ thứ nổi lên: menu, hộp thoại). */
-  --bg-1: #121214; --bg-2: #121214;
-  --surface-1: #18181b; --surface-2: #1f1f23; --surface-3: #27272c;
-  --glass: #1c1c20; --glass-strong: #26262b;
-  --edge: #2e2e34; --edge-soft: #242429;
-  --text: #f2f2f3; --muted: #a9abb1; --faint: #8e9097;
+  --bg-1: #15130f; --bg-2: #15130f;
+  --surface-1: #1d1a15; --surface-2: #25211b; --surface-3: #2f2a22;
+  --glass: #211d18; --glass-strong: #2b261f;
+  --edge: #3d342a; --edge-soft: #2c261f;
+  --text: #f5efe6; --muted: #b8ad9f; --faint: #9a8f82;
   /* Màu nhấn duy nhất (thao tác chính, vạch chọn) và màu trạng thái. */
-  --accent-hue: #ef8a5f; --accent-ink: #2a1307; --accent-soft: rgba(239, 138, 95, .14);
-  --live: #4cc38a; --live-deep: #1f3a2c; --warn: #e3a843; --bad: #ef6a7e; --done: #8fd3b0;
-  --live-soft: rgba(76, 195, 138, .14); --warn-soft: rgba(227, 168, 67, .14); --bad-soft: rgba(239, 106, 126, .14);
+  --accent-hue: #ff8a5b; --accent-ink: #2a1307; --accent-soft: rgba(255, 138, 91, .15);
+  --live: #4ade80; --live-deep: #183a24; --warn: #fbbf24; --bad: #fb7185; --done: #86efac;
+  --live-soft: rgba(74, 222, 128, .15); --warn-soft: rgba(251, 191, 36, .15); --bad-soft: rgba(251, 113, 133, .15);
+  /* Màu nhận diện nền tảng: Claude cam san hô, Codex xanh ngọc (ô chữ cái, nhãn, nhân vật 3D). */
+  --claude: #ff8a5b; --claude-soft: rgba(255, 138, 91, .16); --codex: #2dd4bf; --codex-soft: rgba(45, 212, 191, .15);
+  --live-ink: #bbf7d0; --warn-ink: #fde68a; --bad-ink: #fecdd3;
   --blur: 0px; --r-xl: 12px; --r-lg: 10px; --r-md: 8px; --r-pill: 999px;
   /* Thang chữ chỉ 4 cỡ cho mọi trang (không chữ nào dưới 13px): tiêu đề trang, tiêu đề khối, nội dung, ghi chú.
      Độ đậm chỉ 400 / 600. Phân cấp bằng cỡ + độ đậm + màu (--text / --muted), không thêm tầng chữ xám thứ ba. */
@@ -40,34 +43,34 @@ html { min-height: 100%; isolation: isolate; scroll-padding-top: calc(var(--ws-h
 body { background: transparent !important; color: var(--text); font-family: var(--font); font-size: var(--fs-body); line-height: var(--lh-body); }
 p, li, dd { text-wrap: pretty; }
 h1, h2, h3 { text-wrap: balance; line-height: var(--lh-tight); }
-::selection { background: rgba(239, 138, 95, .32); color: #fff; }
-* { scrollbar-width: thin; scrollbar-color: #3a3a41 transparent; }
+::selection { background: rgba(255, 138, 91, .35); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 /* Số liệu đứng thẳng cột ở mọi nơi có số. */
 .num, .vp-num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .glass { background: var(--surface-1); border: 1px solid var(--edge-soft); border-radius: var(--r-lg); }
 
 .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 18px; border: 0; border-radius: var(--r-md); font: inherit; font-weight: 600; font-size: 14px; color: var(--accent-ink); text-decoration: none; cursor: pointer; background: var(--accent-hue); transition: background .15s, transform .1s; }
-.btn-primary:hover { background: #f5a07a; } .btn-primary:active { transform: translateY(1px); }
+.btn-primary:hover { background: #ffa47e; } .btn-primary:active { transform: translateY(1px); }
 .btn-soft { display: inline-flex; align-items: center; flex: none; min-height: 38px; padding: 0 16px; border-radius: var(--r-md); border: 1px solid var(--edge); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
-.btn-soft:hover { background: var(--surface-3); border-color: #3a3a41; }
+.btn-soft:hover { background: var(--surface-3); border-color: var(--edge); }
 .btn-primary:focus-visible, .btn-soft:focus-visible, .ghost-link:focus-visible { outline: 2px solid var(--accent-hue); outline-offset: 2px; }
 .ghost-link { color: var(--muted); font-size: 13px; text-decoration: none; padding: 6px 10px; border-radius: var(--r-md); border: 1px solid transparent; white-space: nowrap; }
 .ghost-link:hover { color: var(--text); background: var(--surface-2); }
 
 .vp-chip { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; background: var(--surface-2); border: 0; color: var(--muted); flex: none; white-space: nowrap; }
-.vp-chip-live { background: var(--live-soft); color: #7fdcae; }
-.vp-chip-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(76,195,138,.6); animation: ws-pulse 1.8s infinite; }
+.vp-chip-live { background: var(--live-soft); color: var(--live-ink); }
+.vp-chip-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(74,222,128,.6); animation: ws-pulse 1.8s infinite; }
 .vp-chip-idle { color: var(--muted); } .vp-chip-idle i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.vp-chip-warn { background: var(--warn-soft); color: #f0c272; }
-.vp-chip-bad { background: var(--bad-soft); color: #f59aa8; }
-@keyframes ws-pulse { 0% { box-shadow: 0 0 0 0 rgba(76,195,138,.55); } 80%, 100% { box-shadow: 0 0 0 7px rgba(76,195,138,0); } }
+.vp-chip-warn { background: var(--warn-soft); color: var(--warn-ink); }
+.vp-chip-bad { background: var(--bad-soft); color: var(--bad-ink); }
+@keyframes ws-pulse { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.55); } 80%, 100% { box-shadow: 0 0 0 7px rgba(74,222,128,0); } }
 @media (prefers-reduced-motion: reduce) { .vp-chip-live i { animation: none; } }
 
 /* Thanh điều hướng ngang: một thanh phẳng cùng tông nền, ngăn với trang bằng một đường 1px. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 body[data-workspace-shell] { padding-top: var(--ws-h); padding-left: 0; }
-#workspace-shell { position: fixed; inset: 0 0 auto; z-index: 1000; min-height: 56px; display: flex; align-items: center; gap: clamp(10px, 1.4vw, 20px); padding: 6px clamp(16px, 1.7vw, 24px); border: 0; border-bottom: 1px solid var(--edge-soft); border-radius: 0; background: #141416; font: 14px/1.4 var(--font); color: var(--text); }
+#workspace-shell { position: fixed; inset: 0 0 auto; z-index: 1000; min-height: 56px; display: flex; align-items: center; gap: clamp(10px, 1.4vw, 20px); padding: 6px clamp(16px, 1.7vw, 24px); border: 0; border-bottom: 1px solid var(--edge-soft); border-radius: 0; background: #18150f; font: 14px/1.4 var(--font); color: var(--text); }
 #workspace-shell a, #workspace-shell button, #workspace-shell summary { font: inherit; color: inherit; text-decoration: none; cursor: pointer; }
 .ws-brand { display: flex; align-items: center; gap: 10px; flex: none; }
 .ws-logo { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 700; color: var(--accent-ink); background: var(--accent-hue); }
@@ -97,7 +100,7 @@ body[data-workspace-shell] { padding-top: var(--ws-h); padding-left: 0; }
 .ws-scope-text small { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
 .ws-end { order: 3; flex: none; }
 .ws-leave { padding: 8px 12px; background: transparent; border: 1px solid var(--edge-soft); border-radius: var(--r-md); color: var(--muted) !important; min-height: 40px; white-space: nowrap; }
-.ws-leave:hover { background: var(--bad-soft); border-color: rgba(239,106,126,.45); color: var(--text) !important; }
+.ws-leave:hover { background: var(--bad-soft); border-color: rgba(251,113,133,.45); color: var(--text) !important; }
 .ws-leave:disabled { opacity: .6; cursor: default; }
 .ws-tools { order: 1; position: relative; flex: none; }
 .ws-tools > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; min-height: 40px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--edge-soft); background: var(--surface-1); white-space: nowrap; color: var(--muted); }

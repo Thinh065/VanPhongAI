@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bảng điều hành</title>
 <style>
-:root{--claude:#d9734a;--codex:#3f8fd9}
+/* --claude/--codex lấy từ glass.css */
 *{box-sizing:border-box}
 html,body{margin:0;color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 body{min-height:100vh;display:grid;grid-template-rows:auto auto auto 1fr auto}
@@ -24,7 +24,7 @@ body{min-height:100vh;display:grid;grid-template-rows:auto auto auto 1fr auto}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--live)}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--live);animation:pulse 1.4s infinite}
 .live.off{color:var(--bad)}.live.off i{background:var(--bad);animation:none}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(76,195,138,.55)}70%{box-shadow:0 0 0 8px rgba(76,195,138,0)}100%{box-shadow:0 0 0 0 rgba(76,195,138,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
 .kpi{background:var(--surface-2);border:1px solid var(--edge-soft);border-radius:6px;padding:7px 11px;min-width:0}
 .kpi span{display:block;font-size:13px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -146,7 +146,7 @@ tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent-hue)}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:4px;margin-right:5px;border:1px solid var(--edge);color:var(--muted)}
 .tag.GẤP,.tag.CHẶN{color:var(--bad);border-color:var(--bad)}
 .tag.VIỆC{color:var(--warn);border-color:var(--warn)}
-.tag.REVIEW{color:#8fc0ef;border-color:var(--codex)}
+.tag.REVIEW{color:var(--codex);border-color:var(--codex)}
 .task:focus-visible,tr.row:focus-visible,.ask:focus-visible,#kpi-money:focus-visible{outline:2px solid var(--accent-hue);outline-offset:-2px}
 .tag.CEO{color:var(--accent-ink);background:var(--accent-hue);border-color:var(--accent-hue)}
 .tops{display:grid;gap:5px;margin-bottom:10px}
@@ -318,10 +318,10 @@ function render(s) {
 
   // ---- phòng DEV ----
   const ring = $("dev-ring"); ring.textContent = "";
-  s$("circle", { cx: 33, cy: 33, r: 28, fill: "none", stroke: "#27272c", "stroke-width": 6 }, ring);
+  s$("circle", { cx: 33, cy: 33, r: 28, fill: "none", stroke: "#2f2a22", "stroke-width": 6 }, ring);
   const svc = s.sys.containers.filter((c) => !c.retired), okc = svc.filter((c) => c.state === "running" && !/unhealthy|Restarting/i.test(c.status)).length, tot = svc.length || 1;
-  s$("circle", { cx: 33, cy: 33, r: 28, fill: "none", stroke: okc === tot ? "#4cc38a" : "#ef6a7e", "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": `${(okc / tot) * 175.9} 175.9`, transform: "rotate(-90 33 33)" }, ring);
-  const tt = s$("text", { x: 33, y: 37, "text-anchor": "middle", fill: "#f2f2f3", "font-size": 13, "font-weight": 600, "font-family": "Cascadia Mono, Consolas, monospace" }, ring); tt.textContent = `${okc}/${tot}`;
+  s$("circle", { cx: 33, cy: 33, r: 28, fill: "none", stroke: okc === tot ? "#4ade80" : "#fb7185", "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": `${(okc / tot) * 175.9} 175.9`, transform: "rotate(-90 33 33)" }, ring);
+  const tt = s$("text", { x: 33, y: 37, "text-anchor": "middle", fill: "#f5efe6", "font-size": 13, "font-weight": 600, "font-family": "Cascadia Mono, Consolas, monospace" }, ring); tt.textContent = `${okc}/${tot}`;
   const big = $("dev-big"); big.className = "devbig " + (busy ? "busy" : "free");
   big.textContent = busy ? (holder ? `${short(holder.name)} đang giữ` : "Đang có người giữ") : "Chưa có gì đang chạy ở DEV";
   const sub = $("dev-sub"); sub.textContent = "";
@@ -348,7 +348,7 @@ function render(s) {
     const row = h("div", "task"); row.appendChild(h("div", "tn", String(t.n).padStart(2, "0")));
     const mid = h("div"); mid.appendChild(h("div", "tname", t.name));
     const pct = t.state === "done" ? 100 : t.parts.length ? Math.round((t.parts.filter((x) => x.dat).length / t.parts.length) * 100) : t.state === "doing" ? 50 : 0;
-    const bar = h("div", "bar"); const fill = h("i"); fill.style.width = Math.max(pct, t.state === "doing" ? 8 : 0) + "%"; fill.style.background = t.state === "done" ? "var(--ok)" : t.state === "doing" ? "var(--warn)" : "#27272c"; bar.appendChild(fill); mid.appendChild(bar);
+    const bar = h("div", "bar"); const fill = h("i"); fill.style.width = Math.max(pct, t.state === "doing" ? 8 : 0) + "%"; fill.style.background = t.state === "done" ? "var(--ok)" : t.state === "doing" ? "var(--warn)" : "#2f2a22"; bar.appendChild(fill); mid.appendChild(bar);
     if (t.state !== "done") {
       const hn = t.holder ? short((s.agents.find((a) => a.key === t.holder) || { name: t.holder }).name) : "chưa rõ người cầm";
       const why = h("div", "twhy" + (t.stale || (t.last && t.last.unread) ? " stale" : ""));
@@ -418,7 +418,7 @@ function renderGantt(s, day0) {
       const l = Math.max(0, (t.start - start) / span), w = Math.max(0.002, (Math.min(t.end, end) - Math.max(t.start, start)) / span);
       b.style.left = l * 100 + "%"; b.style.width = w * 100 + "%";
       const ag = s.agents.find((x) => x.key === t.agent); b.style.background = t.live ? "var(--warn)" : ag ? PCOL[ag.platform] : "#555";
-      b.addEventListener("mousemove", (ev) => tip(ev, `<b>${hhmm(t.start)}–${t.live ? "đang chạy" : hhmm(t.end)}</b> · ${esc(name(t.agent) || t.who)}<br>${esc(t.pkg || "")}<br><span style="color:${t.fail ? "#ef6a7e" : "#a9abb1"}">${esc((t.state || "").slice(0, 120))}</span>`));
+      b.addEventListener("mousemove", (ev) => tip(ev, `<b>${hhmm(t.start)}–${t.live ? "đang chạy" : hhmm(t.end)}</b> · ${esc(name(t.agent) || t.who)}<br>${esc(t.pkg || "")}<br><span style="color:${t.fail ? "#fb7185" : "#b8ad9f"}">${esc((t.state || "").slice(0, 120))}</span>`));
       b.addEventListener("mouseleave", hideTip);
       tr.appendChild(b);
     }
@@ -432,14 +432,14 @@ function renderChart(s) {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.textContent = "";
   const data = s.team, n = data.length, maxY = Math.max(4, ...data.map((d) => d.n));
   const x = (i) => P.l + (i / (n - 1)) * (W - P.l - P.r), y = (v) => H - P.b - (v / maxY) * (H - P.t - P.b);
-  for (let v = 0; v <= maxY; v += Math.ceil(maxY / 3)) { s$("line", { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), stroke: "#242429" }, svg); const t = s$("text", { x: P.l - 6, y: y(v) + 3, "text-anchor": "end", fill: "#8e9097", "font-size": 12, "font-family": "Cascadia Mono, Consolas, monospace" }, svg); t.textContent = v; }
-  for (let i = 0; i < n; i += 30) { const t = s$("text", { x: x(i), y: H - 4, "text-anchor": "middle", fill: "#8e9097", "font-size": 12, "font-family": "Cascadia Mono, Consolas, monospace" }, svg); t.textContent = hhmm(data[i].t); }
+  for (let v = 0; v <= maxY; v += Math.ceil(maxY / 3)) { s$("line", { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), stroke: "#2c261f" }, svg); const t = s$("text", { x: P.l - 6, y: y(v) + 3, "text-anchor": "end", fill: "#9a8f82", "font-size": 12, "font-family": "Cascadia Mono, Consolas, monospace" }, svg); t.textContent = v; }
+  for (let i = 0; i < n; i += 30) { const t = s$("text", { x: x(i), y: H - 4, "text-anchor": "middle", fill: "#9a8f82", "font-size": 12, "font-family": "Cascadia Mono, Consolas, monospace" }, svg); t.textContent = hhmm(data[i].t); }
   const area = (top, bot) => { let d = ""; for (let i = 0; i < n; i++) d += (i ? "L" : "M") + x(i) + "," + y(top(data[i])); for (let i = n - 1; i >= 0; i--) d += "L" + x(i) + "," + y(bot(data[i])); return d + "Z"; };
   s$("path", { d: area((d) => d.codex, () => 0), fill: "#3f8fd9", opacity: .85 }, svg);
   s$("path", { d: area((d) => d.codex + d.claude, (d) => d.codex), fill: "#d9734a", opacity: .85 }, svg);
   const line = (f) => { let d = ""; for (let i = 0; i < n; i++) d += (i ? "L" : "M") + x(i) + "," + y(f(data[i])); return d; };
   s$("path", { d: line((d) => d.n), fill: "none", stroke: "#f2f2f2", "stroke-width": 1.2, opacity: .5 }, svg);
-  const cross = s$("line", { y1: P.t, y2: H - P.b, stroke: "#ef8a5f", "stroke-width": 1, opacity: 0 }, svg);
+  const cross = s$("line", { y1: P.t, y2: H - P.b, stroke: "#ff8a5b", "stroke-width": 1, opacity: 0 }, svg);
   const hit = s$("rect", { x: P.l, y: 0, width: W - P.l - P.r, height: H, fill: "transparent" }, svg);
   hit.addEventListener("mousemove", (ev) => { const r = svg.getBoundingClientRect(); const i = Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - r.left) * (W / r.width) - P.l) / (W - P.l - P.r) * (n - 1)))); cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", .8); const d = data[i]; tip(ev, `<b>${hhmm(d.t)}</b> · ${d.n} phiên có hoạt động<br><span style="color:#8fc0ef">Codex ${d.codex}</span> · <span style="color:#e89a78">Claude ${d.claude}</span>`); });
   hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });

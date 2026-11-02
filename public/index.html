@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;overflow:hidden;color:var(--text);font-family:var
 .lt::before{content:"đang cập nhật"}
 .live.off .lt::before{content:"mất kết nối"}
 .live.off{color:var(--bad)}.live.off i{background:var(--bad);animation:none}
-@keyframes p{0%{box-shadow:0 0 0 0 rgba(76,195,138,.55)}70%{box-shadow:0 0 0 8px rgba(76,195,138,0)}100%{box-shadow:none}}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:none}}
 .k{display:flex;gap:16px}
 .k div{display:flex;flex-direction:column}
 .k b{font-family:var(--mono);font-size:16px;font-weight:600}
@@ -50,7 +50,7 @@ a.ask:focus-visible{outline:2px solid var(--accent-hue);outline-offset:2px}
 .it:hover{z-index:20}
 .lb{display:flex;align-items:center;gap:6px;height:26px;padding:0 11px 0 9px;border-radius:6px;background:var(--surface-1);border:1px solid var(--edge);cursor:pointer;pointer-events:auto;user-select:none;white-space:nowrap;font-size:13px;font-weight:600;color:var(--text)}
 .lb:hover{background:var(--surface-2)}
-.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c,#8e9097)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c,#9a8f82)}
 .lb.sel{border-color:var(--accent-hue);color:var(--accent-hue)}
 .lb.mini{width:18px;height:18px;padding:0;justify-content:center;gap:0;border-radius:50%}
 .lb.mini .n{position:absolute;visibility:hidden}
@@ -122,8 +122,8 @@ const $ = (id) => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const ago = (ms) => { if (!ms) return "–"; const s = Math.max(0, (Date.now() - ms) / 1000); if (s < 60) return Math.round(s) + " giây"; if (s < 3600) return Math.round(s / 60) + " phút"; return (s / 3600).toFixed(1).replace(".", ",") + " giờ"; };
 const short = (n) => /^Thợ · /.test(n) ? n.split(" · ").slice(0, 2).join(" · ") : n.split(" · ")[0];
-const PCOL = { claude: 0xd9734a, codex: 0x3f8fd9, human: 0xecc970 };
-const SC = { ok: 0x7ccf9b, warn: 0xecc970, bad: 0xe8a39b, idle: 0x3a4048, off: 0x1c1f24 };
+const PCOL = { claude: 0xff8a5b, codex: 0x2dd4bf, human: 0xecc970 }; // cùng màu nhận diện --claude/--codex của glass.css
+const SC = { ok: 0x4ade80, warn: 0xfbbf24, bad: 0xfb7185, idle: 0x4a4238, off: 0x221e19 };
 
 const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 gl.setPixelRatio(Math.min(devicePixelRatio, 1.75)); gl.setClearColor(0x000000, 0);
@@ -428,7 +428,7 @@ function say(bot, head, text, col, ms = 14000) {
 const nameOf = (k) => short(((last && last.agents.find((x) => x.key === k)) || { name: k }).name);
 function fly(e) {
   const A = bots[e.from], B = bots[e.to]; if (!A || !B) return;
-  const cssCol = e.kind === "ceo" ? "#ef8a5f" : /GẤP|CHẶN/.test(e.title) ? "#ef6a7e" : "#4cc38a";
+  const cssCol = e.kind === "ceo" ? "#ff8a5b" : /GẤP|CHẶN/.test(e.title) ? "#fb7185" : "#4ade80";
   const nm = (k) => short((last.agents.find((x) => x.key === k) || { name: k }).name);
   // Người gửi đứng dậy đi sang bàn người nhận, nói đủ nội dung, rồi quay về.
   if (e.from !== "ceo" && !A.meet) A.visit = { to: e.to, until: Date.now() + 16000 };
@@ -453,7 +453,7 @@ function fly(e) {
 // Họp giao việc: một người gửi việc cho từ 2 người trở lên trong 5 phút -> cả nhóm ra họp.
 // Trong họp: chủ trì đọc lại từng việc (tiêu đề thật), người nhận xác nhận; hết giờ chủ trì chốt "ai làm gì" rồi mọi người về bàn.
 const MT = { x: X(1029), z: Z(520) };
-const MEET_KIND = { ceo: ["Họp với Giám đốc", "#ef8a5f"], incident: ["Họp xử lý sự cố", "#ef6a7e"], review: ["Họp review", "#8fc0ef"], assign: ["Họp giao việc", "#4cc38a"] };
+const MEET_KIND = { ceo: ["Họp với Giám đốc", "#ff8a5b"], incident: ["Họp xử lý sự cố", "#fb7185"], review: ["Họp review", "#8fc0ef"], assign: ["Họp giao việc", "#4ade80"] };
 const angTo = (p) => Math.atan2(p.z - MT.z, p.x - MT.x);
 const ringPt = (a, r) => new THREE.Vector3(MT.x + Math.cos(a) * r, 0.14, MT.z + Math.sin(a) * r);
 function arc(a0, a1, r) { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; const n = Math.max(1, Math.ceil(Math.abs(d) / .45)), out = []; for (let i = 0; i <= n; i++) out.push(ringPt(a0 + d * i / n, r)); return out; }
@@ -573,7 +573,7 @@ let last = null; const seen = new Set(); let first = true;
 const clip = (s, n = 18) => { s = String(s || "").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
 const labelName = (a) => clip(a.harness ? short(a.name).replace(/^Thợ · /, "") : short(a.name));
 const roomName = (id) => (ROOMS.find((r) => r.id === id) || {}).label || "";
-const DOT = { bad: "#ef6a7e", warn: "#e3a843", ok: "#4cc38a", idle: "#8e9097", off: "#5a5c63" }; // đỏ chặn · hổ phách chờ · xanh lá đang làm · xám rảnh
+const DOT = { bad: "#fb7185", warn: "#fbbf24", ok: "#4ade80", idle: "#9a8f82", off: "#5a5c63" }; // đỏ chặn · hổ phách chờ · xanh lá đang làm · xám rảnh
 function statusOf(a, b) {
   let s;
   if (a.harness && a.flag) s = a.flag === "blocked" ? { text: "■ cần duyệt", dot: DOT.bad, rank: 0 } : { text: "▲ chờ tới lượt", dot: DOT.warn, rank: 1 };
@@ -676,7 +676,7 @@ function apply(s) {
     const fresh = seatFor(a), born = !bots[a.key];
     const b = bots[a.key] || (bots[a.key] = makeBot(a));
     if (born && a.guest) b.saidAt = a.lastTextAt; // phiên dự án khác vào lặng lẽ, chỉ nói khi có câu mới
-    if (fresh && !first && !a.guest) say(b, "Nhân viên mới", `Chào cả phòng, em là ${short(a.name)} (${a.platform === "codex" ? "Codex" : "Claude"}), vừa vào làm.`, "#ef8a5f", 20000);
+    if (fresh && !first && !a.guest) say(b, "Nhân viên mới", `Chào cả phòng, em là ${short(a.name)} (${a.platform === "codex" ? "Codex" : "Claude"}), vừa vào làm.`, "#ff8a5b", 20000);
     const p = a.where === "dev" ? DEV_SEAT : a.where === "g1q" ? G1Q[Math.min(q++, G1Q.length - 1)] : (HOME[a.key] || [600, 400]);
     b.target.set(X(p[0]), 0.14, Z(p[1]) + (a.where === "dev" || a.where === "g1q" ? 0 : -0.6));
     if (b.meet && meet && a.where === "dev") { leave(a.key, meet); delete meet.slots[a.key]; meet.members = meet.members.filter((x) => x !== a.key); }
@@ -684,7 +684,7 @@ function apply(s) {
     else if (b.visit && Date.now() < b.visit.until && bots[b.visit.to] && a.where !== "dev") { const tg = bots[b.visit.to].g.position; b.target.set(tg.x + 4.2, 0.14, tg.z + 1.5); }
     else b.visit = null;
     // báo cáo công việc: có câu mới thì nói ra
-    if (!first && a.lastText && a.lastTextAt && a.lastTextAt !== b.saidAt && Date.now() - a.lastTextAt < 60000) { b.saidAt = a.lastTextAt; say(b, a.platform === "human" ? "Giám đốc nói" : "Báo cáo", a.lastText, a.platform === "human" ? "#ef8a5f" : "#a9abb1", 15000); }
+    if (!first && a.lastText && a.lastTextAt && a.lastTextAt !== b.saidAt && Date.now() - a.lastTextAt < 60000) { b.saidAt = a.lastTextAt; say(b, a.platform === "human" ? "Giám đốc nói" : "Báo cáo", a.lastText, a.platform === "human" ? "#ff8a5b" : "#b8ad9f", 15000); }
     else if (first) b.saidAt = a.lastTextAt;
     b.active = a.status === "active";
     const rc = a.flag === "blocked" ? SC.bad : a.flag === "waiting" ? SC.warn : b.active ? SC.ok : a.status === "idle" ? SC.idle : SC.off;

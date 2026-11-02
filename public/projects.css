@@ -1,7 +1,7 @@
 /* Trang chọn dự án và nền chung của Tài khoản AI. Phẳng: bề mặt tách bằng một bậc sáng + viền 1px, bán kính 8/6px, không kính, không bóng. */
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font:14px/1.5 var(--font)}
-header{min-height:56px;margin:0;padding:10px 24px;display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--edge-soft);background:#141416}
+header{min-height:56px;margin:0;padding:10px 24px;display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--edge-soft);background:#18150f}
 header span{color:var(--muted)}
 a{color:inherit;text-underline-offset:4px}
 ::selection{background:var(--accent-soft)}
@@ -27,7 +27,7 @@ input{width:100%;min-width:0;background:var(--surface-1)}
 input::placeholder{color:var(--faint)}
 button{cursor:pointer;flex-shrink:0;font-weight:600;transition:background .15s,border-color .15s}
 button:hover,a:hover{color:var(--text)}
-button:hover{background:var(--surface-3);border-color:#3a3a41}
+button:hover{background:var(--surface-3);border-color:#3d342a}
 button.primary{background:var(--accent-hue);color:var(--accent-ink);border-color:transparent}
 button.primary:hover{background:#f5a07a;color:var(--accent-ink)}
 button:disabled{cursor:default;color:var(--muted);opacity:.6}

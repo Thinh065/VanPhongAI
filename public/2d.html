@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sơ đồ 2D</title>
 <style>
-:root{--claude:#d97757;--codex:#7fb7e8;--human:var(--accent-hue)}
+:root{--human:var(--accent-hue)} /* --claude/--codex lấy từ glass.css */
 *{box-sizing:border-box}
 html,body{margin:0;color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 .top{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--edge-soft);background:var(--surface-1);position:sticky;top:var(--ws-h);z-index:5}
@@ -15,7 +15,7 @@ html,body{margin:0;color:var(--text);font-family:var(--font);font-size:13px;-web
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:400}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--live);animation:pulse 1.6s infinite}
 .dot.off{background:var(--bad);animation:none}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(76,195,138,.55)}70%{box-shadow:0 0 0 7px rgba(76,195,138,0)}100%{box-shadow:0 0 0 0 rgba(76,195,138,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 .kpis{display:flex;flex-wrap:wrap;gap:6px 18px;margin-left:auto}
 .kpi{display:flex;flex-direction:column;min-width:56px}
 .kpi b{font-family:var(--mono);font-size:16px;font-weight:600}
@@ -177,9 +177,9 @@ for (const r of ROOMS) {
   el("text", { class: "roomlbl", x: r.x + 14, y: r.y + 22 }, roomsG).textContent = r.label;
 }
 // đèn sáng phòng DEV
-const devGlow = el("rect", { x: 426, y: 206, width: 436, height: 250, rx: 8, fill: "#e3a843", class: "devglow", opacity: 0 }, roomsG);
-const devHolderTxt = el("text", { x: 644, y: 248, "text-anchor": "middle", fill: "#a9abb1", "font-size": 15 }, roomsG);
-const devPkgTxt = el("text", { x: 644, y: 264, "text-anchor": "middle", fill: "#8e9097", "font-size": 15 }, roomsG);
+const devGlow = el("rect", { x: 426, y: 206, width: 436, height: 250, rx: 8, fill: "#fbbf24", class: "devglow", opacity: 0 }, roomsG);
+const devHolderTxt = el("text", { x: 644, y: 248, "text-anchor": "middle", fill: "#b8ad9f", "font-size": 15 }, roomsG);
+const devPkgTxt = el("text", { x: 644, y: 264, "text-anchor": "middle", fill: "#9a8f82", "font-size": 15 }, roomsG);
 const rackG = el("g", {}, roomsG);
 const queueG = el("g", {}, roomsG);
 // bàn làm việc
@@ -187,7 +187,7 @@ const desks = {};
 function addDesk(k, x, y) {
   const g = el("g", { transform: `translate(${x},${y})` }, roomsG);
   el("rect", { class: "desk", x: -38, y: -40, width: 76, height: 22, rx: 6 }, g);
-  desks[k] = el("rect", { class: "screen", x: -18, y: -50, width: 36, height: 12, rx: 3, fill: "#27272c" }, g);
+  desks[k] = el("rect", { class: "screen", x: -18, y: -50, width: 36, height: 12, rx: 3, fill: "#2f2a22" }, g);
 }
 for (const [k, [x, y]] of Object.entries(HOME)) addDesk(k, x, y);
 el("rect", { class: "desk", x: 600, y: 316, width: 88, height: 22, rx: 6 }, roomsG);
@@ -207,10 +207,10 @@ function makeAgent(a) {
   const inner = el("g", { class: "bob" }, body);
   el("ellipse", { cx: 0, cy: 16, rx: 12, ry: 3, fill: "#000", opacity: .6 }, body);
   el("rect", { x: -11, y: -12, width: 22, height: 22, rx: 8, fill: COLOR[a.platform] }, inner);
-  el("rect", { x: -8, y: -8, width: 16, height: 8, rx: 3, fill: "#121214" }, inner);
+  el("rect", { x: -8, y: -8, width: 16, height: 8, rx: 3, fill: "#15130f" }, inner);
   el("circle", { cx: -3.5, cy: -4, r: 1.6, fill: "#fff" }, inner);
   el("circle", { cx: 3.5, cy: -4, r: 1.6, fill: "#fff" }, inner);
-  if (a.platform === "human") el("path", { d: "M-8 -14 L-4 -19 L0 -14 L4 -19 L8 -14 Z", fill: "#ef8a5f" }, inner);
+  if (a.platform === "human") el("path", { d: "M-8 -14 L-4 -19 L0 -14 L4 -19 L8 -14 Z", fill: "#ff8a5b" }, inner);
   const sub = el("g", {}, g);
   const name = el("text", { class: "name", y: 34 }, g); name.textContent = nm(a);
   const role = el("text", { class: "sub", y: 45 }, g); role.textContent = clipTxt(a.harness ? "Thợ harness" : a.role, 14);
@@ -234,7 +234,7 @@ let firstLoad = true;
 function flyMsg(e) {
   const A = nodes[e.from], B = nodes[e.to];
   if (!A || !B || A.x == null || B.x == null) return;
-  const col = e.kind === "ceo" ? "#ef8a5f" : (/GẤP|CHẶN/.test(e.title) ? "#ef6a7e" : "#4cc38a");
+  const col = e.kind === "ceo" ? "#ff8a5b" : (/GẤP|CHẶN/.test(e.title) ? "#fb7185" : "#4ade80");
   const mx = (A.x + B.x) / 2, my = Math.min(A.y, B.y) - 60;
   const d = `M${A.x},${A.y} Q${mx},${my} ${B.x},${B.y}`;
   const path = el("path", { d, fill: "none", stroke: col, "stroke-width": 1, "stroke-dasharray": "2 5", opacity: .55 }, linksG);
@@ -275,18 +275,18 @@ function render(s) {
     const x = 458 + (i % 5) * 80, y = 360 + Math.floor(i / 5) * 42;
     el("rect", { class: "rack", x, y, width: 70, height: 32, rx: 6 }, rackG);
     const okc = c.state === "running" && !/unhealthy|Restarting/i.test(c.status);
-    el("circle", { class: "led", cx: x + 10, cy: y + 11, r: 3.5, fill: okc ? "#4cc38a" : "#ef6a7e" }, rackG);
-    const t = el("text", { x: x + 18, y: y + 14, fill: "#a9abb1", "font-size": 12 }, rackG); t.textContent = c.name.slice(0, 8);
-    const t2 = el("text", { x: x + 8, y: y + 26, fill: "#8e9097", "font-size": 12 }, rackG); t2.textContent = c.status.replace(/About |\(healthy\)/g, "").slice(0, 11);
+    el("circle", { class: "led", cx: x + 10, cy: y + 11, r: 3.5, fill: okc ? "#4ade80" : "#fb7185" }, rackG);
+    const t = el("text", { x: x + 18, y: y + 14, fill: "#b8ad9f", "font-size": 12 }, rackG); t.textContent = c.name.slice(0, 8);
+    const t2 = el("text", { x: x + 8, y: y + 26, fill: "#9a8f82", "font-size": 12 }, rackG); t2.textContent = c.status.replace(/About |\(healthy\)/g, "").slice(0, 11);
   });
   // hàng chờ DEV
   queueG.textContent = "";
   (s.dev.queue || []).slice(0, 9).forEach((q, i) => {
     const y = 372 + i * 42;
-    el("rect", { x: 892, y, width: 274, height: 34, rx: 8, fill: "#1f1f23", stroke: "#2e2e34" }, queueG);
-    const n = el("text", { x: 904, y: y + 21, fill: "#e3a843", "font-size": 12, "font-weight": 700 }, queueG); n.textContent = q.n;
-    const t = el("text", { x: 922, y: y + 15, fill: "#f2f2f3", "font-size": 12 }, queueG); t.textContent = q.what.slice(0, 40);
-    const w = el("text", { x: 922, y: y + 27, fill: "#8e9097", "font-size": 12 }, queueG); w.textContent = q.who.slice(0, 44);
+    el("rect", { x: 892, y, width: 274, height: 34, rx: 8, fill: "#25211b", stroke: "#3d342a" }, queueG);
+    const n = el("text", { x: 904, y: y + 21, fill: "#fbbf24", "font-size": 12, "font-weight": 700 }, queueG); n.textContent = q.n;
+    const t = el("text", { x: 922, y: y + 15, fill: "#f5efe6", "font-size": 12 }, queueG); t.textContent = q.what.slice(0, 40);
+    const w = el("text", { x: 922, y: y + 27, fill: "#9a8f82", "font-size": 12 }, queueG); w.textContent = q.who.slice(0, 44);
   });
   // nhân vật
   let gIdx = 0;
@@ -299,17 +299,17 @@ function render(s) {
     n.g.querySelector(".name").textContent = nm(a); n.tip.textContent = fullTip(a);
     n.g.setAttribute("class", `agent ${a.status} ${a.flag || ""} ${selected === a.key ? "sel" : ""}`);
     const scr = desks[a.key];
-    if (scr) scr.setAttribute("fill", a.flag === "blocked" ? "#ef6a7e" : a.status === "active" ? "#4cc38a" : a.status === "idle" ? "#27272c" : "#1f1f23");
+    if (scr) scr.setAttribute("fill", a.flag === "blocked" ? "#fb7185" : a.status === "active" ? "#4ade80" : a.status === "idle" ? "#2f2a22" : "#25211b");
     // bong bóng
     let label = "", col = "";
-    if (a.harness && a.flag) { label = a.flag === "blocked" ? "cần duyệt" : "chờ tới lượt"; col = a.flag === "blocked" ? "#ef6a7e" : "#e3a843"; }
-    else if (a.flag === "blocked") { label = "bị chặn"; col = "#ef6a7e"; }
-    else if (a.flag === "waiting") { label = `chờ lượt DEV #${a.queuePos || ""}`; col = "#e3a843"; }
-    else if (a.where === "dev") { label = "đang trên DEV"; col = "#e3a843"; }
+    if (a.harness && a.flag) { label = a.flag === "blocked" ? "cần duyệt" : "chờ tới lượt"; col = a.flag === "blocked" ? "#fb7185" : "#fbbf24"; }
+    else if (a.flag === "blocked") { label = "bị chặn"; col = "#fb7185"; }
+    else if (a.flag === "waiting") { label = `chờ lượt DEV #${a.queuePos || ""}`; col = "#fbbf24"; }
+    else if (a.where === "dev") { label = "đang trên DEV"; col = "#fbbf24"; }
     else if (a.sub) { label = `${a.sub} phiên con đang chạy`; col = "#7fb7e8"; }
     n.bubble.setAttribute("opacity", label ? 1 : 0);
-    n.bRect.setAttribute("fill", "#121214"); n.bRect.setAttribute("stroke", col || "#2e2e34");
-    n.bTxt.setAttribute("fill", col || "#a9abb1"); n.bTxt.textContent = label;
+    n.bRect.setAttribute("fill", "#15130f"); n.bRect.setAttribute("stroke", col || "#3d342a");
+    n.bTxt.setAttribute("fill", col || "#b8ad9f"); n.bTxt.textContent = label;
     const wdt = Math.max(60, label.length * 5.6 + 14); n.bRect.setAttribute("width", wdt); n.bRect.setAttribute("x", -wdt / 2);
     // phiên con quanh trợ lý
     n.sub.textContent = "";
@@ -346,7 +346,7 @@ function renderSide(s, old = []) {
     d.appendChild(html("div", "", `Vai trò: ${a.role}`));
     d.appendChild(html("div", "", `Trạng thái: ${st}${a.harness && a.flag ? (a.flag === "blocked" ? " · cần người duyệt" : " · chờ tới lượt") : a.flag === "blocked" ? " · bị chặn" : a.flag === "waiting" ? " · chờ lượt DEV" : ""}`));
     d.appendChild(html("div", "", `Hoạt động gần nhất: ${ago(a.lastActive)} trước`));
-    if (a.lastText) { const p = html("p", "", "“" + a.lastText + "”"); p.style.color = "#a9abb1"; d.appendChild(p); }
+    if (a.lastText) { const p = html("p", "", "“" + a.lastText + "”"); p.style.color = "#b8ad9f"; d.appendChild(p); }
     $("sel-time").textContent = a.lastTextAt ? fmtT(a.lastTextAt) : "";
   } else d.appendChild(html("span", "none", "Bấm vào một người trên sơ đồ."));
   // việc ưu tiên

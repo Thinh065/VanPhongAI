@@ -175,7 +175,7 @@
       if (!ws && !state) { showFinding('Chưa lấy được dữ liệu, đang thử lại…', 'warn'); return; }
       lastGood = now;
       const project = ws && ws.active, pname = project ? project.name : 'Văn phòng AI';
-      setText($('project-name'), pname); document.title = 'Tổng quan · ' + pname + ' · Văn phòng AI';
+      setText($('project-name'), pname); $('project-name').title = pname; document.title = 'Tổng quan · ' + pname + ' · Văn phòng AI';
       setText($('stamp'), 'Cập nhật ' + hhmm(now) + ':' + two(new Date(now).getSeconds()));
       const active = activeCount(state);
 
@@ -195,8 +195,8 @@
       paint('kpis', [active, items.length, tokensToday(usage), run && run.merged, run && run.total], () => [
         ['Thợ đang làm', String(active), active ? 'live' : 'plain', ''],
         ['Chờ bạn', String(items.length), items.length ? 'warn' : 'plain', 'Toàn máy'],
-        ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'plain', 'Không tính bộ nhớ đệm'],
-        ['Đã gộp', run ? run.merged + '/' + run.total : '—', 'plain', run ? 'Lượt mới nhất' : 'Chưa có lượt'],
+        ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'codex', 'Không tính bộ nhớ đệm'],
+        ['Đã gộp', run ? run.merged + '/' + run.total : '—', run && run.total && run.merged === run.total ? 'live' : 'claude', run ? 'Lượt mới nhất' : 'Chưa có lượt'],
       ].map(([label, value, tone, note]) => { const b = el('div', 'kpi tone-' + tone); b.append(el('span', 'kpi-label', label), el('span', 'kpi-value', value)); if (note) b.append(el('span', 'kpi-note', note)); return b; }));
 
       $('run-title').textContent = run && run.running ? 'Lượt đang chạy' : 'Lượt gần nhất';
@@ -206,7 +206,7 @@
         if (!run) return el('p', 'empty', 'Chưa có lượt harness nào cho dự án này.');
         const rows = run.lanes.map(lane => {
           const row = el('div', 'lane'), track = el('div', 'track');
-          row.append(el('span', 'lane-name', 'Làn ' + nbsp(lane.name)), track);
+          row.append(el('span', 'lane-name', 'Làn ' + nbsp(String(lane.name).replace(/^l[aà]n[-_ ]?/i, ''))), track); // "lan-1" ⇒ "Làn 1"
           lane.items.forEach(t => {
             const [label, cls] = STATUS[t.kind], cap = el('div', 'capsule cap-' + cls);
             cap.append(el('span', 'cap-title', t.title), el('span', 'cap-meta', label));
@@ -234,12 +234,13 @@
         if (!usage) return el('p', 'empty', 'Chưa lấy được số liệu tài khoản.');
         if (!accounts.length) return el('p', 'empty', 'Chưa có tài khoản nào.');
         return accounts.map(a => {
-          const q = quotaOf(a, now), pct = q.pct, bad = pct != null && pct >= 90;
-          const ring = el('span', 'gauge-pct' + (bad ? ' bad' : ''), pct == null ? '—' : pct + '%');
+          const q = quotaOf(a, now), pct = q.pct, bad = pct != null && pct >= 90, lvl = pct == null ? '' : bad ? ' bad' : pct >= 70 ? ' mid' : ' ok';
+          const ring = el('span', 'gauge-pct' + lvl, pct == null ? '—' : pct + '%');
+          const bar = el('span', 'gauge-bar' + lvl), fill = el('i'); fill.style.setProperty('--pct', Math.max(0, Math.min(100, pct || 0)) + '%'); bar.append(fill); bar.setAttribute('aria-hidden', 'true');
           const req = a.today && a.today.requests ? a.today.requests + ' lượt hôm nay' : 'Chưa dùng hôm nay';
           const note = pct != null ? q.window + (q.resetsAt ? ' · đặt lại ' + resetText(q.resetsAt) : '') : q.stale ? 'Chờ số liệu mới' : 'Chưa có hạn mức';
           const text = el('div', 'gauge-text'); text.append(el('b', null, nbsp(a.label)), el('span', null, note));
-          const g = el('div', 'gauge'); g.append(text, ring); g.title = note + ' · ' + req; g.setAttribute('role', 'group'); g.setAttribute('aria-label', a.label + (pct == null ? ', chưa có số liệu' : ', đã dùng ' + pct + '%'));
+          const g = el('div', 'gauge'); g.append(text, ring); if (pct != null) g.append(bar); g.title = note + ' · ' + req; g.setAttribute('role', 'group'); g.setAttribute('aria-label', a.label + (pct == null ? ', chưa có số liệu' : ', đã dùng ' + pct + '%'));
           return g;
         });
       });

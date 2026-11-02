@@ -6,9 +6,9 @@
 <title>Thống kê sử dụng AI</title>
 <style>
 :root{
-  --claude:#d9734a;--codex:#3f8fd9;
+
   /* 4 phần điểm: cùng một màu cam san hô ở bốn độ đậm, phân biệt bằng chú giải và khe 2px giữa các đoạn */
-  --p1:#ef8a5f;--p2:#d27350;--p3:#a85f43;--p4:#7c4b3a;
+  --p1:#ff8a5b;--p2:#d27350;--p3:#a85f43;--p4:#7c4b3a;
 }
 *{box-sizing:border-box}
 html,body{margin:0;color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
@@ -180,7 +180,7 @@ function bars(svg, series, labelOf, every) {
   const W = svg.clientWidth || 600, Hh = 190, L = 52, R = 6, Tp = 8, B = 22;
   const max = Math.max(1, ...series.map((x) => x.codex + x.claude));
   const nice = max <= 3 ? 3 : (() => { const p = Math.pow(10, Math.floor(Math.log10(max))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p; return 10 * p; })();
-  for (let i = 0; i <= 3; i++) { const v = (nice / 3) * i, y = Tp + (Hh - Tp - B) * (1 - v / nice); s$("line", { x1: L, x2: W - R, y1: y, y2: y, stroke: i ? "#242429" : "#2e2e34" }, svg); const t = s$("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, svg); t.textContent = tok(v); }
+  for (let i = 0; i <= 3; i++) { const v = (nice / 3) * i, y = Tp + (Hh - Tp - B) * (1 - v / nice); s$("line", { x1: L, x2: W - R, y1: y, y2: y, stroke: i ? "#2c261f" : "#3d342a" }, svg); const t = s$("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, svg); t.textContent = tok(v); }
   const n = series.length, slot = (W - L - R) / n, bw = Math.max(3, Math.min(34, slot * .62));
   series.forEach((x, i) => {
     const cx = L + slot * i + slot / 2, x0 = cx - bw / 2, base = Hh - B, sc = (Hh - Tp - B) / nice;
