@@ -148,16 +148,15 @@
     b.dataset.id = s.platform + ':' + s.sessionId;
     const on = selected && selected.id === b.dataset.id; if (on) { b.classList.add('on'); b.setAttribute('aria-current', 'true'); }
     const dot = el('i', 'ph-dot ' + k); dot.setAttribute('aria-hidden', 'true');
-    const where = el('small', null, (s.project || 'Chưa rõ folder') + (shortPath(s.folder) ? ' · ' + shortPath(s.folder) : ''));
-    where.append(el('span', 'ph-who-acc', ' · ' + accountLabel(s)));
+    // Dòng phụ gọn: dự án · tài khoản · phiên con (nếu có). Đường dẫn đầy đủ nằm trong chú thích và khung chi tiết.
+    const subs = s.subs || [], live = subs.filter(x => x.live).length;
+    const where = el('small', null, [s.project || 'Chưa rõ folder', accountLabel(s), subs.length ? (live ? live + ' phiên con đang chạy' : subs.length + ' phiên con') : ''].filter(Boolean).join(' · '));
+    if (s.folder) where.title = s.folder;
     const who = el('span', 'ph-who'); who.append(el('b', null, s.name), where);
     const said = el('span', 'ph-said');
     if (wait) { said.append(el('em', null, wait[0].label + (wait.length > 1 ? ' +' + (wait.length - 1) : '')), el('span', null, wait[0].text || s.lastText || '')); }
     else said.append(el('span', null, s.lastText || (s.status === 'active' ? 'Đang làm việc' : '—')));
-    const subs = s.subs || [], live = subs.filter(x => x.live).length;
-    const sub = el('span', 'ph-subs num'); sub.append(el('b', null, subs.length ? String(subs.length) : '—')); if (live) sub.append(el('small', null, live + ' chạy'));
-    if (!subs.length) sub.classList.add('none');
-    b.append(dot, who, said, el('span', 'ph-tag', accountLabel(s)), sub, el('span', 'ph-age num', age(s.lastActive)));
+    b.append(dot, who, said, el('span', 'ph-age num', age(s.lastActive)));
     b.setAttribute('aria-label', [s.name, s.project, wait ? wait[0].label : k === 'work' ? 'Đang làm' : 'Rảnh', accountLabel(s), age(s.lastActive) + ' trước'].filter(Boolean).join(' · '));
     // Hàng mở đúng phiên theo ID lúc bấm, kể cả khi hàng được cập nhật tại chỗ.
     b.onclick = () => open(state?.sessions?.find(x => x.platform + ':' + x.sessionId === b.dataset.id) || s);
