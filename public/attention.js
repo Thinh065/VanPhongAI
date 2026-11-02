@@ -36,6 +36,9 @@
     const q = norm($('attention-search').value), kind = $('attention-filter').value;
     const visible = items.filter(i => (kind === 'all' || i.kind === kind) && norm(i.title + ' ' + i.text + ' ' + (i.session?.project || '')).includes(q));
     $('attention-count').textContent = visible.length + ' mục';
+    const clearable = visible.filter(i => i.kind === 'reply' || i.kind === 'question');
+    $('attention-all-seen').hidden = !clearable.length; $('attention-all-seen').textContent = 'Đã xem tất cả (' + clearable.length + ')';
+    $('attention-all-seen').onclick = () => { try { window.VPAttention.markAllSeen(clearable, localStorage); dispatchEvent(new Event('vp-attention-change')); feedback('Đã ẩn ' + clearable.length + ' mục. Phiên vẫn còn trong danh sách Từng phiên AI.'); draw(); } catch { feedback('Trình duyệt chưa cho lưu mục đã xem.', true); } };
     // Polling must not remove a button while somebody is using the keyboard.
     if (!$('attention-list').contains(document.activeElement)) $('attention-list').replaceChildren(...(visible.length ? visible.map(i => {
       const li = el('li', 'ops-row'), top = el('div', 'ops-row-top'); top.append(el('strong', null, i.title), el('span', 'ops-state ' + i.kind, i.label));
@@ -52,5 +55,5 @@
   }
   async function refresh() { if (busy) return; busy = true; try { const d = await window.VPAttention.gather(api); state = d.state; runner = d.runner; lastDataAt = Date.now(); error = ''; draw(); } catch { error = 'Mất kết nối · dữ liệu dưới đây có thể đã cũ.'; if (page) $('attention-updated').textContent = error; if (peek) { signature = ''; peek.replaceChildren(el('p', null, error)); } } finally { busy = false; } }
   if (page) { $('attention-search').addEventListener('input', draw); $('attention-filter').addEventListener('change', draw); }
-  addEventListener('storage', draw); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); refresh(); setInterval(refresh, 5000);
+  addEventListener('storage', draw); addEventListener('vp-attention-change', draw); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); refresh(); setInterval(refresh, 5000);
 })();

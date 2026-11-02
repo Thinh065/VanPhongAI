@@ -5,7 +5,8 @@ body[data-session-rail]{padding-left:var(--ws-l,0px)}
 .srail-label{font-size:12px;color:var(--faint)}
 .srail select,.srail input{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--edge);border-radius:var(--r-md,8px);background:rgba(0,0,0,.25);color:var(--text);font:inherit}
 .srail-list{flex:1;overflow:auto;padding:4px 8px 12px;overscroll-behavior:contain}
-.srail-group{margin:12px 8px 4px;font-size:12px;color:var(--faint)}
+.srail-group{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 8px 4px;font-size:12px;color:var(--faint)}
+.srail-allseen{padding:4px 8px;min-height:28px;border:1px solid var(--edge-soft);border-radius:999px;background:none;color:var(--muted);font:12px var(--font);cursor:pointer}.srail-allseen:hover{color:var(--text);background:var(--glass-strong)}
 .srail-row{margin:0 0 2px}
 .srail-item{display:grid;gap:2px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-md,8px);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
 .srail-item:hover{background:var(--glass-strong)}

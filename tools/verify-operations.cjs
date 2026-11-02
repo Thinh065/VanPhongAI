@@ -23,6 +23,18 @@ async function unit() {
   const acknowledged = attention.items({ sessions: [s1, s2], sessionAsks: [{ who: s1.key, text: 'Chọn?', since: now - 1000, exact: true }] }, {}, { [items[0].id]: now }, now);
   assert.equal(acknowledged.length, 1, 'acknowledged question must not reappear as a duplicate reply');
   assert.equal(attention.readSeen('x', { getItem: () => '{bad' }).constructor, Object);
+  // Phản hồi / kết thúc lượt và câu đoán là đang hỏi hết hạn sau 6 giờ; câu hỏi chắc chắn thì còn.
+  const old = now - attention.REPLY_MS - 60000;
+  assert.equal(attention.items({ sessions: [a(id1, { lastUserAt: old - 1000, lastTextAt: old })] }, {}, {}, now).length, 0, 'reply older than 6h leaves the queue');
+  assert.equal(attention.items({ sessions: [a(id1, { lastUserAt: now - 5 * 3600000, lastTextAt: now - 5 * 3600000 + 1000 })] }, {}, {}, now).length, 1, 'reply within 6h stays');
+  assert.equal(attention.items({ sessions: [s1], sessionAsks: [{ who: s1.key, text: 'đoán', since: old, exact: false }] }, {}, {}, now).filter(i => i.kind === 'question').length, 0, 'old guessed question expires');
+  assert.equal(attention.items({ sessions: [s1], sessionAsks: [{ who: s1.key, text: 'hỏi thật', since: old, exact: true }] }, {}, {}, now).filter(i => i.kind === 'question').length, 1, 'exact question stays');
+  // Đã xem tất cả: ẩn câu hỏi và phản hồi, không ẩn harness hay đề xuất.
+  const mem = new Map(), store = { getItem: k => mem.get(k) || null, setItem: (k, v) => mem.set(k, v) };
+  const mixed = { sessions: [s1, s2], agents: [{ key: 'h-1', harness: true, flag: 'blocked', name: 'Thợ', lastText: 'x', lastActive: now }] }, run = { tasks: [{ id: 't1', createdAt: new Date(now).toISOString(), proposal: { review: { decision: 'pending' }, files: [] } }] };
+  const before = attention.items(mixed, run, {}, now); assert.equal(before.length, 4);
+  assert.equal(attention.markAllSeen(before, store, now), 2);
+  assert.deepEqual(attention.items(mixed, run, attention.readSeen(attention.SEEN_SCOPE, store), now).map(i => i.kind).sort(), ['harness', 'proposal'], 'mark-all keeps harness and proposals');
   const hostile = "C:/a'; Write-Output 'MUST_NOT_RUN'; #";
   const script = sessionScript({ path: hostile }, { sessionId: id1, platform: 'claude' }, 'C:/claude.ps1');
   assert.ok(script.includes("'C:/a''; Write-Output ''MUST_NOT_RUN''; #'"));
@@ -45,7 +57,7 @@ async function unit() {
   const dirty = new DesktopActions({ env, launch, git: () => ({ status: 0, stdout: ' M source.js' }) });
   assert.throws(() => dirty.startHarness(project, input), /chưa commit/);
   const prompt = harnessPrompt({ path: 'p' }, 'goal', ROOT, 'main', {}); assert.match(prompt, /DỪNG/); assert.match(prompt, /Không tạo một harness khác/);
-  console.log('PASS unit: distinct sessions, completion freshness, untruncated questions, acknowledgement, native argument quoting, duplicate opens, clean Git and explicit confirmation.');
+  console.log('PASS unit: 6-hour expiry, mark all seen, distinct sessions, completion freshness, untruncated questions, acknowledgement, native argument quoting, duplicate opens, clean Git and explicit confirmation.');
 }
 async function http() {
   const cfg = path.join(tmp, 'config.json'), project = path.join(tmp, 'project'), home = path.join(tmp, 'empty-home'); fs.mkdirSync(project); fs.mkdirSync(home);

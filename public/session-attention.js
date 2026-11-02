@@ -2,6 +2,8 @@
 // One source for queue rows and navigation counts. Logs are evidence, not live permission control.
 (() => {
   const stamp = a => Math.max(Number(a.completedAt || 0), Number(a.lastTextAt || 0));
+  // Phiên trả lời hoặc kết thúc lượt quá 6 giờ mà bạn chưa quay lại thì không còn nằm trong hàng chờ (vẫn ở nhóm Rảnh của thanh phiên).
+  const REPLY_MS = 6 * 3600000;
   function items(state, runner, seen = {}, now = Date.now()) {
     const out = [], sessions = state?.sessions || (state?.agents || []).filter(a => !a.harness && a.platform !== 'human');
     const byKey = new Map(sessions.map(a => [a.key, a]));
@@ -10,13 +12,13 @@
       if (ask.answered) continue;
       const a = byKey.get(ask.who), key = 'ask:' + (ask.id || ask.who || ask.whoLabel) + ':' + ask.since;
       if (a) asked.add(a.key);
-      if (seen[key]) continue;
+      if (seen[key] || (!ask.exact && now - ask.since > REPLY_MS)) continue; // câu đoán là đang hỏi: cũng hết hạn sau 6 giờ
       out.push({ id: key, kind: 'question', title: a?.name || ask.whoLabel || 'Yêu cầu trong sổ', text: ask.text, since: ask.since, exact: ask.exact === true, session: a || null, label: ask.exact ? 'Cần trả lời' : 'Có thể đang chờ bạn' });
     }
     for (const a of sessions) {
       const at = stamp(a);
       const completed = !!a.completedAt && a.completedAt >= (a.lastUserAt || 0) && a.completedAt >= (a.lastTextAt || 0);
-      if (asked.has(a.key) || a.status === 'active' || !at || now - at > 24 * 3600000) continue;
+      if (asked.has(a.key) || a.status === 'active' || !at || now - at > REPLY_MS) continue;
       if (!completed && !(a.lastUserAt > 0 && a.lastTextAt > a.lastUserAt)) continue;
       const id = 'reply:' + a.sessionId + ':' + at;
       if (!seen[id]) out.push({ id, kind: 'reply', title: a.name, text: a.lastText || 'Mở phiên để xem kết quả và giao bước tiếp.', since: at, exact: completed, session: a, label: completed ? 'Đã kết thúc lượt' : 'Có phản hồi mới' });
@@ -33,7 +35,15 @@
     return { state: { now: machine.now, sessions: machine.sessions || [], sessionAsks: machine.sessionAsks || [], accounts: machine.accounts || [], agents: (project?.agents || []).filter(a => a.harness) }, runner };
   }
   const SEEN_SCOPE = 'all';
-  const api = { items, readSeen, gather, SEEN_SCOPE };
+  // "Đã xem tất cả": ghi mọi câu hỏi và phản hồi đang hiện vào danh sách đã xem (giữ 1000 mục mới nhất). Thợ harness, đề xuất không bị ẩn.
+  function markAllSeen(list, storage, now = Date.now()) {
+    const seen = readSeen(SEEN_SCOPE, storage); let n = 0;
+    for (const i of list) if (i.kind === 'reply' || i.kind === 'question') { seen[i.id] = now; n++; }
+    const keep = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 1000);
+    storage.setItem('vp-attention:' + SEEN_SCOPE, JSON.stringify(Object.fromEntries(keep)));
+    return n;
+  }
+  const api = { items, readSeen, gather, markAllSeen, SEEN_SCOPE, REPLY_MS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.VPAttention = api;
 })();

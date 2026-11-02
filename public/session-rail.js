@@ -71,7 +71,9 @@
       const out = [];
       for (const [k, label, rows] of G) {
         if (!rows.length) continue;
-        out.push(el('p', 'srail-group', label + ' · ' + rows.length));
+        const gh = el('div', 'srail-group'); gh.append(el('span', null, label + ' · ' + rows.length));
+        if (k === 'wait') { const all = el('button', 'srail-allseen', 'Đã xem hết'); all.type = 'button'; all.title = 'Ẩn mọi phản hồi và câu hỏi đang chờ khỏi nhóm này'; all.onclick = () => { try { A().markAllSeen([...waiting.values()], localStorage); dispatchEvent(new Event('vp-attention-change')); } catch {} }; gh.append(all); }
+        out.push(gh);
         for (const x of rows) {
           const wrap = el('div', 'srail-row'); wrap.setAttribute('role', 'listitem');
           const b = el('button', 'srail-item' + (x.sessionId === selected ? ' on' : '')); b.type = 'button';
