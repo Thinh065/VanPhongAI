@@ -52,7 +52,7 @@ group(MAIN,'ws-main','Trang chính');const extras=el('details','ws-tools'),tools
 const end=el('div','ws-end');const leave=el('button','ws-leave','Rời dự án');leave.type='button';leave.title='Dừng theo dõi dự án này; các phiên AI vẫn chạy';end.append(leave);box.append(end);
 menu.append(summary,box);bar.append(brand,menu);document.body.prepend(bar);
 const wide=matchMedia('(min-width: 1101px)');const fit=()=>{menu.open=wide.matches;setH();};
-const setH=()=>{const r=document.documentElement.style;r.setProperty('--ws-l','0px');r.setProperty('--ws-h',bar.offsetHeight+'px');};
+const setH=()=>{document.documentElement.style.setProperty('--ws-h',bar.offsetHeight+'px');}; // --ws-l do thanh phiên bên trái đặt
 fit();wide.addEventListener('change',fit);
 if(window.ResizeObserver)new ResizeObserver(setH).observe(bar);addEventListener('resize',setH);
 document.addEventListener('click',e=>{if(!wide.matches&&menu.open&&!menu.contains(e.target))menu.open=false;});
@@ -65,9 +65,11 @@ const titleEl=document.querySelector('title');if(titleEl&&window.MutationObserve
 const setReviewCount=n=>{reviewN=Number(n)||0;titled();n=reviewN;if(!badge)return;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n?n+' mục đang chờ bạn':'';};
 window.VPDock={setReviewCount};
 const attentionReady=window.VPAttention?Promise.resolve():new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/session-attention.js';s.onload=resolve;s.onerror=reject;document.head.append(s);});
-// Trang Cần bạn xử lý tự tính và gọi setReviewCount; trang khác hỏi nhẹ theo chu kỳ, cho mọi dự án trên máy.
+// Thanh phiên bên trái (mọi trang): tự đọc phiên toàn máy và gọi setReviewCount.
+if(!document.getElementById('session-rail')){const css=document.createElement('link');css.rel='stylesheet';css.href='/session-rail.css';document.head.append(css);attentionReady.then(()=>{const s=document.createElement('script');s.src='/session-rail.js';document.head.append(s);}).catch(()=>{});}
+// Khi không có thanh phiên (chưa tải được), thanh điều hướng tự hỏi nhẹ theo chu kỳ.
 const getJson=async url=>{const x=await fetch(url,{cache:'no-store'});if(!x.ok)throw Error(url);return x.json();};
-async function review(){if(document.querySelector('[data-attention-page],#peek-list'))return;try{await attentionReady;const d=await window.VPAttention.gather(getJson);const seen=window.VPAttention.readSeen(window.VPAttention.SEEN_SCOPE,localStorage);setReviewCount(window.VPAttention.items(d.state,d.runner,seen).length);}catch{}}
+async function review(){if(document.body.dataset.sessionRail||document.querySelector('[data-attention-page],#peek-list'))return;try{await attentionReady;const d=await window.VPAttention.gather(getJson);const seen=window.VPAttention.readSeen(window.VPAttention.SEEN_SCOPE,localStorage);setReviewCount(window.VPAttention.items(d.state,d.runner,seen).length);}catch{}}
 let projectId=null;
 let generation=null;
 async function check(){try{const r=await fetch('/workspace/status',{cache:'no-store'}),s=await r.json();const free=['/harness.html','/attention.html'].includes(location.pathname); // hai trang này dùng được khi chưa chọn dự án

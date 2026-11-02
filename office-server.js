@@ -248,6 +248,7 @@ function keep7(arr) { const cut = now() - 7 * 86400000; while (arr.length && arr
 // ---------- đọc nhật ký Claude Code ----------
 function parseClaude(a, line) {
   let j; try { j = JSON.parse(line); } catch { return; }
+  if (!a.cwd && typeof j.cwd === "string" && inProject(j.cwd)) a.cwd = j.cwd; // phần đầu nhật ký có thể chỉ là một dòng tóm tắt rất dài
   const t = Date.parse(j.timestamp || "") || now();
   const msg = j.message || {};
   if (j.type === "assistant") {
@@ -295,6 +296,7 @@ function parseCodex(a, line) {
   let j; try { j = JSON.parse(line); } catch { return; }
   const t = Date.parse(j.timestamp || "") || now();
   const p = j.payload || {};
+  if (!a.cwd && typeof p.cwd === "string" && inProject(p.cwd)) a.cwd = p.cwd;
   if (j.type === "response_item" || j.type === "event_msg") mark(a, t);
   if (j.type === "response_item" && p.type === "message") {
     const txt = textOfContent(p.content);
@@ -334,11 +336,23 @@ function pollAgent(a) {
   a.offset = start + lastNl + 1; a.size = st.size;
   const parse = a.platform === "codex" ? parseCodex : parseClaude;
   for (const line of buf.slice(skip, lastNl).toString("utf8").split("\n")) if (line) parse(a, line);
-  if (a.platform === "claude") { // phiên con (subagent) đang chạy
+  if (a.platform === "claude") { // phiên con (subagent): đếm cái đang chạy, giữ 20 cái gần nhất kèm mô tả từ file .meta.json
     const sub = path.join(path.dirname(a.file), path.basename(a.file, ".jsonl"), "subagents");
-    let n = 0; try { for (const f of fs.readdirSync(sub)) { const s = safeStat(path.join(sub, f)); if (s && now() - s.mtimeMs < 120000) n++; } } catch {}
+    let n = 0; const list = [];
+    try { for (const f of fs.readdirSync(sub)) { if (!/^agent-[\w-]+\.jsonl$/.test(f)) continue; const s = safeStat(path.join(sub, f)); if (!s) continue; const live = now() - s.mtimeMs < 120000; if (live) n++; list.push({ id: f.slice(6, -6), at: s.mtimeMs, live }); } } catch {}
     a.subActive = n;
+    a.subs = list.sort((x, y) => y.at - x.at).slice(0, 20).map(x => ({ ...x, ...subMeta(path.join(sub, "agent-" + x.id + ".meta.json")) }));
   }
+}
+
+// Mô tả phiên con do Claude Code ghi (agentType, description, model, finished); đọc lại chỉ khi file đổi.
+const subMetaCache = new Map();
+function subMeta(file) {
+  const st = safeStat(file); if (!st) return { title: "", type: "", model: "", finished: false };
+  const hit = subMetaCache.get(file); if (hit && hit.mtime === st.mtimeMs) return hit.data;
+  let d = {}; try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+  const data = { title: clip(mask(String(d.description || "")), 80), type: clip(String(d.agentType || ""), 40), model: clip(String(d.model || ""), 40), finished: d.finished === true };
+  if (subMetaCache.size > 4000) subMetaCache.clear(); subMetaCache.set(file, { mtime: st.mtimeMs, data }); return data;
 }
 
 // ---------- lượt DEV (môi trường thử chung của đội) ----------
@@ -616,7 +630,7 @@ function snapshot() {
     // Chủ văn phòng không bao giờ hiện nội dung phiên: chỉ "Có mặt"/"Vắng" theo hoạt động.
     const lt = a.ceo ? (status === "active" ? "Có mặt" : "Vắng") : agentStatusText(a, status);
     return { key: a.key, name: a.name, role: a.role, platform: a.platform, room: a.room, where, status, flag, session: a.ceo ? null : a.id.slice(0, 13), sessionId: a.ceo ? null : a.id, host: L && L.host ? L.host.slice(0, 8) : null,
-      lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, lastUserAt: a.ceo ? 0 : a.lastUserAt, cwd: a.ceo ? null : a.cwd || PROJECTS[0] || null, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0,
+      lastText: lt, lastTextAt: a.ceo ? a.ceoLastAt : a.lastTextAt, lastUserAt: a.ceo ? 0 : a.lastUserAt, cwd: a.ceo ? null : a.cwd || PROJECTS[0] || null, queuePos: qi >= 0 ? qi + 1 : null, lastActive: a.ceo ? a.ceoLastAt : a.mtime, sub: a.subActive || 0, subs: a.ceo ? [] : a.subs || [],
       hasJournal: !!(a.file || a.ceo), isNew: !a.ceo && t - a.createdAt < 3600000, createdAt: a.ceo ? null : a.createdAt, hist: Array.from({ length: 60 }, (_, i) => (a.mins.has(nowMin - 59 + i) ? 1 : 0)) };
   });
   const hrows = harnessRows(t), out = groupRows(rows, gmap, t).concat(hrows);

@@ -41,24 +41,40 @@ async function stopWorker(){
  if(!old||old.child.exitCode!==null||old.child.signalCode!==null)return;
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{old.child.kill('SIGKILL');},3000);const deadline=setTimeout(()=>reject(Error('Không dừng được văn phòng cũ.')),6000);old.child.once('exit',()=>{clearTimeout(timer);clearTimeout(deadline);resolve();});old.child.kill();});
 }
-// Văn phòng thứ hai chỉ đọc nhật ký toàn máy (mọi dự án trong keepHours) cho trang "Cần bạn xử lý"; không đổi theo dự án đang chọn.
-let machine=null,machineStarting=null;
-function machineConfig(){
- const data=path.join(STORE,'_toan-may','data');fs.mkdirSync(path.join(data,'hop-thu'),{recursive:true});
- const rules=path.join(data,'NOI-QUY.md');if(!fs.existsSync(rules))fs.writeFileSync(rules,'# Toàn máy\n\nChỉ đọc nhật ký phiên để báo việc cần chủ văn phòng xử lý.\n');
- return {...base,modelProfiles:undefined,title:'Toàn máy',subtitle:'Mọi dự án trên máy',port:0,host:HOST,projects:[],claudeDir:path.join(os.homedir(),'.claude'),codexDir:path.join(os.homedir(),'.codex'),sourceMode:'machine',dataDir:data,rulesFile:rules,staff:[],hide:[],dockerFilter:'',accessKey:''};
+// Văn phòng chỉ đọc nhật ký toàn máy (mọi dự án trong keepHours) cho "Cần bạn xử lý" và thanh phiên; không đổi theo dự án đang chọn.
+// Mỗi thư mục đăng nhập Codex (~/.codex và home của hồ sơ codex-cli) một bản, để biết phiên thuộc tài khoản nào; Claude chỉ đọc ở bản đầu cho khỏi trùng.
+const machines=new Map(),machineStarting=new Map();
+const shortLabel=p=>{let t=String(p.label||p.id);for(const part of [p.model,p.effort])if(part)t=t.split(' · '+part).join('');return t;};
+function codexAccounts(){
+ const out=[{id:'codex',home:path.join(os.homedir(),'.codex'),label:'Codex · .codex'}],same=(a,b)=>path.resolve(a).toLowerCase()===path.resolve(b).toLowerCase();
+ for(const p of base.modelProfiles||[])if(p.provider==='codex-cli'&&typeof p.home==='string'&&path.isAbsolute(p.home)&&!out.some(o=>same(o.home,p.home)))out.push({id:'codex-'+out.length,home:p.home,label:shortLabel(p)});
+ return out;
 }
-function machineWorker(){
- if(machine&&machine.child.exitCode===null&&machine.child.signalCode===null)return Promise.resolve(machine);
- machineStarting=machineStarting||spawnOffice(path.join(STORE,'_toan-may'),machineConfig(),child=>{if(machine?.child===child)machine=null;}).then(w=>machine=w).finally(()=>{machineStarting=null;});
- return machineStarting;
+function machineConfig(account,first){
+ const dir=path.join(STORE,first?'_toan-may':'_toan-may-'+account.id),data=path.join(dir,'data');fs.mkdirSync(path.join(data,'hop-thu'),{recursive:true});
+ const rules=path.join(data,'NOI-QUY.md');if(!fs.existsSync(rules))fs.writeFileSync(rules,'# Toàn máy\n\nChỉ đọc nhật ký phiên để báo việc cần chủ văn phòng xử lý.\n');
+ return {dir,cfg:{...base,modelProfiles:undefined,title:'Toàn máy',subtitle:'Mọi dự án trên máy',port:0,host:HOST,projects:[],claudeDir:first?path.join(os.homedir(),'.claude'):path.join(dir,'khong-doc-claude'),codexDir:account.home,sourceMode:'machine',dataDir:data,rulesFile:rules,staff:[],hide:[],dockerFilter:'',accessKey:''}};
+}
+function machineWorker(account,first){
+ const w=machines.get(account.id);if(w&&w.child.exitCode===null&&w.child.signalCode===null)return Promise.resolve(w);
+ if(!machineStarting.has(account.id)){const {dir,cfg}=machineConfig(account,first);machineStarting.set(account.id,spawnOffice(dir,cfg,child=>{if(machines.get(account.id)?.child===child)machines.delete(account.id);}).then(x=>{machines.set(account.id,x);return x;}).finally(()=>machineStarting.delete(account.id)));}
+ return machineStarting.get(account.id);
 }
 const projectName=cwd=>{cwd=String(cwd||'').replace(/^\\\\\?\\/,'');return cwd?path.basename(cwd)||cwd:'Không rõ dự án';};
 // Mỗi tab hỏi vài giây một lần (thanh điều hướng + trang); dùng chung một lần đọc trong 3 giây.
 let machineCache={at:0,promise:null};
 function machineState(){
  if(machineCache.promise&&Date.now()-machineCache.at<3000)return machineCache.promise;
- const promise=(async()=>{const w=await machineWorker(),r=await fetch('http://127.0.0.1:'+w.port+'/state',{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Chưa đọc được nhật ký các phiên.');return r.json();})();
+ const promise=(async()=>{
+  const accounts=codexAccounts(),parts=await Promise.all(accounts.map(async(a,i)=>{
+   if(i>0&&!fs.existsSync(path.join(a.home,'sessions')))return {sessions:[],sessionAsks:[]}; // tài khoản chưa có phiên tương tác nào
+   const w=await machineWorker(a,i===0),r=await fetch('http://127.0.0.1:'+w.port+'/state',{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Chưa đọc được nhật ký các phiên.');return r.json();
+  }));
+  const sessions=[],sessionAsks=[],events=[];
+  parts.forEach((s,i)=>{for(const x of s.sessions||[])sessions.push({...x,account:x.platform==='claude'?'claude':accounts[i].id});sessionAsks.push(...(s.sessionAsks||[]));events.push(...(s.events||[]));});
+  const list=[{id:'claude',label:'Claude'},...accounts.map(a=>({id:a.id,label:a.label}))].map(a=>({...a,count:sessions.filter(x=>x.account===a.id).length}));
+  return {now:parts[0]?.now||Date.now(),sessions,sessionAsks,events,accounts:list};
+ })();
  machineCache={at:Date.now(),promise};promise.catch(()=>{if(machineCache.promise===promise)machineCache={at:0,promise:null};});
  return promise;
 }
@@ -98,7 +114,7 @@ function headers(req,res){
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
  if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){res.writeHead(415);res.end('JSON required');return false;}return true;
 }
-const assets=new Map([['/attention.html',['attention.html','text/html; charset=utf-8']],['/attention.js',['attention.js','text/javascript; charset=utf-8']],['/session-attention.js',['session-attention.js','text/javascript; charset=utf-8']],['/operations.css',['operations.css','text/css; charset=utf-8']],['/harness.html',['harness.html','text/html; charset=utf-8']],['/harness.js',['harness.js','text/javascript; charset=utf-8']],['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
+const assets=new Map([['/session-rail.js',['session-rail.js','text/javascript; charset=utf-8']],['/session-rail.css',['session-rail.css','text/css; charset=utf-8']],['/attention.html',['attention.html','text/html; charset=utf-8']],['/attention.js',['attention.js','text/javascript; charset=utf-8']],['/session-attention.js',['session-attention.js','text/javascript; charset=utf-8']],['/operations.css',['operations.css','text/css; charset=utf-8']],['/harness.html',['harness.html','text/html; charset=utf-8']],['/harness.js',['harness.js','text/javascript; charset=utf-8']],['/home.html',['home.html','text/html; charset=utf-8']],['/home.js',['home.js','text/javascript; charset=utf-8']],['/home.css',['home.css','text/css; charset=utf-8']],['/glass.css',['glass.css','text/css; charset=utf-8']],['/environment.html',['environment.html','text/html; charset=utf-8']],['/environment.js',['environment.js','text/javascript; charset=utf-8']],['/environment.css',['environment.css','text/css; charset=utf-8']],['/agent.html',['agent.html','text/html; charset=utf-8']],['/agent.js',['agent.js','text/javascript; charset=utf-8']],['/agent.css',['agent.css','text/css; charset=utf-8']],['/projects.html',['projects.html','text/html; charset=utf-8']],['/projects.js',['projects.js','text/javascript; charset=utf-8']],['/projects.css',['projects.css','text/css; charset=utf-8']],['/taikhoan.html',['taikhoan.html','text/html; charset=utf-8']],['/taikhoan.js',['taikhoan.js','text/javascript; charset=utf-8']],['/workspace-ui.js',['workspace-ui.js','text/javascript; charset=utf-8']]]);
 async function handle(req,res){
  if(!headers(req,res))return;
  const url=new URL(req.url,'http://localhost:'+PORT);
@@ -200,10 +216,17 @@ async function handle(req,res){
   catch{return json(res,500,{error:'Chưa tổng hợp được lượng token của các tài khoản. Thử lại sau.'});}
  }
  if(url.pathname==='/attention/state'&&req.method==='GET'){
-  // Phiên của mọi dự án trên máy; không cần chọn dự án. Không trả đường dẫn đầy đủ, chỉ tên folder dự án.
+  // Phiên của mọi dự án trên máy (chỉ trên máy này, cho chủ văn phòng); không cần chọn dự án. Kèm folder đang làm và phiên con của Claude.
   const s=await machineState();
-  const sessions=(s.sessions||[]).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,project:projectName(a.cwd)}));
-  return json(res,200,{now:s.now,sessions,sessionAsks:s.sessionAsks||[]});
+  const sessions=(s.sessions||[]).map(a=>({key:a.key,sessionId:a.sessionId,platform:a.platform,account:a.account,name:a.name,status:a.status,flag:a.flag,lastText:a.lastText,lastTextAt:a.lastTextAt,lastUserAt:a.lastUserAt,completedAt:a.completedAt,lastActive:a.lastActive,project:projectName(a.cwd),folder:a.cwd?String(a.cwd).replace(/^\\\\\?\\/,''):'',sub:a.sub||0,subs:a.subs||[]}));
+  return json(res,200,{now:s.now,sessions,sessionAsks:s.sessionAsks||[],accounts:s.accounts});
+ }
+ if(url.pathname==='/attention/session'&&req.method==='GET'){
+  // Trao đổi gần nhất của một phiên cho khung chi tiết của thanh phiên: tin bạn gửi và tin phiên trả, tối đa 12 dòng.
+  const s=await machineState(),session=(s.sessions||[]).find(x=>x.sessionId===url.searchParams.get('sessionId')&&x.platform===url.searchParams.get('platform'));
+  if(!session)return json(res,404,{error:'Phiên không còn trong nhật ký trên máy.'});
+  const rows=(s.events||[]).filter(e=>e.from===session.key||(e.from==='ceo'&&e.to===session.key)).sort((a,b)=>a.t-b.t).slice(-12).map(e=>({t:e.t,mine:e.from==='ceo',text:String(e.body||e.title||'')}));
+  return json(res,200,{events:rows});
  }
  if(url.pathname==='/workspace/status')return json(res,200,{active,changing,generation,ready:!!worker,error:lastError,recent:recent(),history:history()});
  if(url.pathname==='/desktop/status'&&req.method==='GET')return json(res,200,{available:programs().available});
@@ -254,5 +277,5 @@ async function handle(req,res){
 }
 const server=http.createServer((req,res)=>{handle(req,res).catch(e=>{if(!res.headersSent)json(res,e.status||400,{error:e.message});else res.destroy();});});
 server.listen(PORT,HOST,async()=>{console.log('Văn phòng AI: http://localhost:'+PORT);const selected=read(selectionFile,null);if(selected){try{await switchProject(selected);}catch(e){console.error(e.message);}}});
-async function shutdown(){changing=true;await backend.stop("shutdown");await environment.stop();await runner.stop("shutdown");await stopWorker();machine?.child.kill();server.close();process.exit(0);}
+async function shutdown(){changing=true;await backend.stop("shutdown");await environment.stop();await runner.stop("shutdown");await stopWorker();for(const w of machines.values())w.child.kill();server.close();process.exit(0);}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

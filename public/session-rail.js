@@ -1,0 +1,148 @@
+'use strict';
+// Thanh phiên bên trái, có trên mọi trang (nạp từ workspace-ui.js). Chỉ ĐỌC /attention/state (mọi dự án trên máy) và /attention/session.
+// Chọn tài khoản ở đầu thanh; phiên chia nhóm Chờ bạn / Đang làm / Rảnh; phiên Claude có phiên con nằm ngay dưới.
+// Bấm một phiên: khung chi tiết mở cạnh thanh (folder, tài khoản, phiên con, trao đổi gần nhất, nút Mở phiên).
+// Mọi chữ lên trang đi qua textContent/createElement.
+(() => {
+  if (document.getElementById('session-rail')) return;
+  const A = () => window.VPAttention;
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const norm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+  const age = t => { if (!t) return ''; const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 1 ? 'vừa xong' : m < 60 ? m + ' phút' : m < 48 * 60 ? Math.floor(m / 60) + ' giờ' : Math.floor(m / 1440) + ' ngày'; };
+  const tool = s => s.platform === 'codex' ? 'Codex' : 'Claude';
+  const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const getJson = async url => { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'Chưa đọc được.'); return d; };
+  const post = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); const d = await r.json(); if (!r.ok) throw Error(d.error || 'Chưa thực hiện được.'); return d; };
+
+  // ---- Khung ----
+  const rail = el('aside', 'srail'); rail.id = 'session-rail'; rail.setAttribute('aria-label', 'Các phiên AI');
+  const head = el('div', 'srail-head');
+  const accLabel = el('label', 'srail-label', 'Tài khoản'); accLabel.htmlFor = 'srail-account';
+  const acc = el('select'); acc.id = 'srail-account';
+  const search = el('input'); search.type = 'search'; search.placeholder = 'Tìm phiên, dự án…'; search.setAttribute('aria-label', 'Tìm phiên hoặc dự án');
+  head.append(accLabel, acc, search);
+  const list = el('div', 'srail-list'); list.setAttribute('role', 'list');
+  const foot = el('p', 'srail-foot', 'Đang đọc các phiên…');
+  rail.append(head, list, foot);
+  const pane = el('section', 'srail-pane'); pane.id = 'session-pane'; pane.hidden = true; pane.setAttribute('aria-label', 'Chi tiết phiên');
+  document.body.append(rail, pane);
+  document.body.dataset.sessionRail = 'true';
+
+  // Điện thoại / máy hẹp: thanh ẩn, mở bằng nút "Phiên" trên thanh điều hướng.
+  const narrow = matchMedia('(max-width: 1100px)');
+  const toggle = el('button', 'srail-toggle', 'Phiên'); toggle.type = 'button'; toggle.setAttribute('aria-controls', 'session-rail'); toggle.setAttribute('aria-expanded', 'false');
+  const badge = el('b', 'srail-toggle-n'); badge.hidden = true; toggle.append(badge);
+  const placeToggle = () => { const bar = document.getElementById('workspace-shell'); if (bar && !bar.contains(toggle)) bar.prepend(toggle); };
+  placeToggle(); new MutationObserver(placeToggle).observe(document.body, { childList: true });
+  const setOpen = open => { document.body.classList.toggle('srail-open', open); toggle.setAttribute('aria-expanded', String(open)); };
+  toggle.onclick = () => setOpen(!document.body.classList.contains('srail-open'));
+  // Trang 3D và các trang khác đọc --ws-l để chừa chỗ bên trái.
+  const offset = () => document.documentElement.style.setProperty('--ws-l', narrow.matches ? '0px' : rail.offsetWidth + 'px');
+  offset(); narrow.addEventListener('change', () => { setOpen(false); offset(); }); addEventListener('resize', offset);
+
+  // ---- Dữ liệu ----
+  let state = null, runner = null, selected = store.get('vp-rail:selected') || '', open = new Set(), busy = false, sig = '', lastErr = '';
+  acc.onchange = () => { store.set('vp-rail:account', acc.value); draw(); };
+  search.oninput = draw;
+  function accounts() {
+    const list = (state && state.accounts) || [], total = ((state && state.sessions) || []).length;
+    const opts = [['all', 'Tất cả (' + total + ')'], ...list.map(a => [a.id, a.label + ' (' + a.count + ')'])];
+    const want = acc.value || store.get('vp-rail:account') || 'all';
+    const s = JSON.stringify(opts); if (acc.dataset.sig !== s) { acc.dataset.sig = s; acc.replaceChildren(...opts.map(([v, t]) => { const o = el('option', null, t); o.value = v; return o; })); }
+    acc.value = opts.some(o => o[0] === want) ? want : 'all';
+  }
+  function groups() {
+    const items = A() ? A().items(state, runner, A().readSeen(A().SEEN_SCOPE, localStorage)) : [];
+    const waiting = new Map(items.filter(i => i.session).map(i => [i.session.key, i]));
+    if (window.VPDock) window.VPDock.setReviewCount(items.length);
+    badge.hidden = !items.length; badge.textContent = items.length > 99 ? '99+' : String(items.length);
+    const q = norm(search.value), a = acc.value;
+    const rows = ((state && state.sessions) || []).filter(s => (a === 'all' || s.account === a) && norm(s.name + ' ' + s.project + ' ' + s.folder + ' ' + (s.subs || []).map(x => x.title).join(' ')).includes(q));
+    const by = k => rows.filter(k).sort((x, y) => (y.lastActive || 0) - (x.lastActive || 0));
+    return { waiting, list: [['wait', 'Chờ bạn', by(s => waiting.has(s.key))], ['work', 'Đang làm', by(s => !waiting.has(s.key) && s.status === 'active')], ['idle', 'Rảnh', by(s => !waiting.has(s.key) && s.status !== 'active')]] };
+  }
+  function draw() {
+    if (!state) return;
+    accounts();
+    const { waiting, list: G } = groups();
+    const s = JSON.stringify([acc.value, search.value, selected, [...open], G.map(([k, , r]) => [k, r.map(x => [x.key, x.name, x.project, x.lastActive, (x.subs || []).length, (x.subs || []).filter(y => y.live).length])])]);
+    if (s !== sig && !list.contains(document.activeElement)) {
+      sig = s;
+      const out = [];
+      for (const [k, label, rows] of G) {
+        if (!rows.length) continue;
+        out.push(el('p', 'srail-group', label + ' · ' + rows.length));
+        for (const x of rows) {
+          const wrap = el('div', 'srail-row'); wrap.setAttribute('role', 'listitem');
+          const b = el('button', 'srail-item' + (x.sessionId === selected ? ' on' : '')); b.type = 'button';
+          const top = el('span', 'srail-name'); top.append(el('i', 'srail-dot ' + k), el('span', null, x.name));
+          b.append(top, el('span', 'srail-sub', x.project + ' · ' + tool(x) + ' · ' + age(x.lastActive)));
+          if (x.sessionId === selected) b.setAttribute('aria-current', 'true');
+          b.onclick = () => { selected = x.sessionId; store.set('vp-rail:selected', selected); sig = ''; draw(); detail(x, waiting.get(x.key)); if (narrow.matches) setOpen(false); };
+          wrap.append(b);
+          const subs = x.subs || [];
+          if (subs.length) {
+            const live = subs.filter(y => y.live).length, isOpen = open.has(x.key);
+            const t = el('button', 'srail-subtoggle', (isOpen ? '▾ ' : '▸ ') + subs.length + ' phiên con' + (live ? ' · ' + live + ' đang chạy' : '')); t.type = 'button'; t.setAttribute('aria-expanded', String(isOpen));
+            t.onclick = () => { isOpen ? open.delete(x.key) : open.add(x.key); sig = ''; draw(); };
+            wrap.append(t);
+            if (isOpen) { const ul = el('ul', 'srail-children'); for (const y of subs) { const li = el('li'); li.append(el('i', 'srail-dot ' + (y.live ? 'work' : 'idle')), el('span', null, y.title || 'Phiên con ' + y.id.slice(0, 6)), el('small', null, [y.type, y.model, y.live ? 'đang chạy' : y.finished ? 'xong' : '', age(y.at)].filter(Boolean).join(' · '))); ul.append(li); } wrap.append(ul); }
+          }
+          out.push(wrap);
+        }
+      }
+      list.replaceChildren(...(out.length ? out : [el('p', 'srail-empty', search.value ? 'Không có phiên khớp từ tìm.' : 'Chưa có phiên nào trong 24 giờ qua.')]));
+    }
+    foot.textContent = lastErr || 'Mọi dự án trên máy · 24 giờ qua';
+    const cur = (state.sessions || []).find(x => x.sessionId === selected);
+    if (!pane.hidden && cur) detail(cur, waiting.get(cur.key), true);
+  }
+
+  // ---- Khung chi tiết ----
+  let detailSig = '', convo = { id: '', at: 0, rows: [] };
+  async function detail(x, wait, quiet) {
+    pane.hidden = false; document.body.classList.add('srail-pane-open');
+    if (convo.id !== x.sessionId || Date.now() - convo.at > 8000) {
+      const id = x.sessionId; convo = { id, at: Date.now(), rows: convo.id === id ? convo.rows : null };
+      getJson('/attention/session?platform=' + encodeURIComponent(x.platform) + '&sessionId=' + encodeURIComponent(id)).then(d => { if (convo.id === id) { convo.rows = d.events || []; detailSig = ''; draw(); } }).catch(() => { if (convo.id === id) { convo.rows = convo.rows || []; detailSig = ''; draw(); } });
+    }
+    const s = JSON.stringify([x.sessionId, x.status, x.lastText, x.lastActive, wait && wait.id, (x.subs || []).length, convo.rows && convo.rows.length]);
+    if (quiet && s === detailSig) return; if (pane.contains(document.activeElement) && quiet) return; detailSig = s;
+    const close = el('button', 'srail-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Đóng chi tiết phiên'); close.onclick = closePane;
+    const head = el('header', 'srail-pane-head'); const titles = el('div'); titles.append(el('h2', null, x.name), el('p', 'srail-meta', x.project + ' · ' + tool(x) + ' · ' + ((state.accounts || []).find(a => a.id === x.account) || {}).label));
+    head.append(titles, close);
+    const st = wait ? ['wait', wait.label] : x.status === 'active' ? ['work', 'Đang làm'] : ['idle', 'Rảnh'];
+    const chip = el('p', 'srail-state ' + st[0]); chip.append(el('i', 'srail-dot ' + st[0]), el('span', null, st[1] + ' · ' + age(x.lastActive)));
+    const facts = el('dl', 'srail-facts');
+    for (const [k, v] of [['Folder', x.folder || 'Không rõ'], ['Mã phiên', x.sessionId]]) { facts.append(el('dt', null, k), el('dd', null, v)); }
+    const body = [head, chip, facts];
+    const subs = x.subs || [];
+    if (subs.length) { const sec = el('section', 'srail-sec'); sec.append(el('h3', null, 'Phiên con · ' + subs.length)); const ul = el('ul', 'srail-children'); for (const y of subs) { const li = el('li'); li.append(el('i', 'srail-dot ' + (y.live ? 'work' : 'idle')), el('span', null, y.title || 'Phiên con ' + y.id.slice(0, 6)), el('small', null, [y.type, y.model, y.live ? 'đang chạy' : y.finished ? 'xong' : '', age(y.at)].filter(Boolean).join(' · '))); ul.append(li); } sec.append(ul); body.push(sec); }
+    const talk = el('section', 'srail-sec'); talk.append(el('h3', null, 'Trao đổi gần nhất'));
+    const rows = convo.id === x.sessionId && convo.rows ? convo.rows : null;
+    if (!rows) talk.append(el('p', 'srail-empty', 'Đang đọc…'));
+    else if (!rows.length) talk.append(el('p', 'srail-msg', x.lastText || 'Chưa có trao đổi nào trong nhật ký gần đây.'));
+    else for (const r of rows) { const m = el('div', 'srail-msg' + (r.mine ? ' mine' : '')); m.append(el('small', null, (r.mine ? 'Bạn' : tool(x)) + ' · ' + age(r.t)), el('p', null, r.text)); talk.append(m); }
+    body.push(talk);
+    const actions = el('div', 'srail-actions'), openBtn = el('button', 'btn-primary', 'Mở phiên ' + tool(x)), note = el('p', 'srail-note', 'Trả lời và duyệt quyền làm ngay trong phiên; web chỉ đọc nhật ký.');
+    openBtn.type = 'button';
+    openBtn.onclick = async () => { openBtn.disabled = true; try { const d = await post('/desktop/open-session', { scope: 'machine', platform: x.platform, sessionId: x.sessionId, requestId: crypto.randomUUID() }); note.textContent = d.message || 'Đã mở.'; } catch (e) { note.textContent = e.message; } finally { openBtn.disabled = false; } };
+    actions.append(openBtn);
+    if (wait && (wait.kind === 'reply' || wait.kind === 'question')) { const seenBtn = el('button', 'btn-soft', 'Đã xem'); seenBtn.type = 'button'; seenBtn.onclick = () => { try { const seen = A().readSeen(A().SEEN_SCOPE, localStorage); seen[wait.id] = Date.now(); localStorage.setItem('vp-attention:' + A().SEEN_SCOPE, JSON.stringify(seen)); dispatchEvent(new Event('vp-attention-change')); sig = ''; draw(); } catch { note.textContent = 'Trình duyệt chưa cho lưu mục đã xem.'; } }; actions.append(seenBtn); }
+    body.push(actions, note);
+    pane.replaceChildren(...body);
+  }
+  function closePane() { pane.hidden = true; document.body.classList.remove('srail-pane-open'); selected = ''; store.set('vp-rail:selected', ''); sig = ''; draw(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pane.hidden) closePane(); });
+
+  async function refresh() {
+    if (busy || !A()) return; busy = true;
+    try { const d = await A().gather(getJson); state = d.state; runner = d.runner; lastErr = ''; draw(); if (selected && pane.hidden) { const x = state.sessions.find(s => s.sessionId === selected); if (x && !narrow.matches) detail(x, groups().waiting.get(x.key)); } }
+    catch { lastErr = 'Mất kết nối · danh sách có thể đã cũ.'; foot.textContent = lastErr; }
+    finally { busy = false; }
+  }
+  addEventListener('storage', draw); addEventListener('vp-attention-change', () => { sig = ''; draw(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  const start = () => { refresh(); setInterval(refresh, 5000); };
+  if (A()) start(); else { const t = setInterval(() => { if (A()) { clearInterval(t); start(); } }, 200); }
+})();

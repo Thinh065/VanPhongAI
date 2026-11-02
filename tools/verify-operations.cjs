@@ -52,8 +52,14 @@ async function http() {
   // Một phiên Codex giả ở folder khác dự án đang chọn: trang Cần bạn xử lý (toàn máy) vẫn phải thấy nó.
   const elsewhere = path.join(tmp, 'du-an-khac'), day = path.join(home, '.codex', 'sessions', '2026', '11', '02'); fs.mkdirSync(elsewhere); fs.mkdirSync(day, { recursive: true });
   fs.writeFileSync(path.join(day, 'rollout-' + id2 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id2, cwd: elsewhere, timestamp: new Date().toISOString() } }) + '\n');
+  // Tài khoản Codex thứ hai (home của hồ sơ codex-cli) và một phiên Claude có phiên con (subagent) kèm file .meta.json.
+  const id3 = '11111111-1111-4111-8111-333333333333', id4 = '11111111-1111-4111-8111-444444444444', day2 = path.join(home, '.codex-b', 'sessions', '2026', '11', '02'); fs.mkdirSync(day2, { recursive: true });
+  fs.writeFileSync(path.join(day2, 'rollout-' + id4 + '.jsonl'), JSON.stringify({ type: 'session_meta', payload: { id: id4, cwd: elsewhere, timestamp: new Date().toISOString() } }) + '\n');
+  const cdir = path.join(home, '.claude', 'projects', 'du-an-khac'), subs = path.join(cdir, id3, 'subagents'); fs.mkdirSync(subs, { recursive: true });
+  fs.writeFileSync(path.join(cdir, id3 + '.jsonl'), JSON.stringify({ type: 'user', cwd: elsewhere, sessionId: id3, timestamp: new Date().toISOString(), message: { role: 'user', content: 'Làm phần A' } }) + '\n');
+  fs.writeFileSync(path.join(subs, 'agent-abc123.jsonl'), '{}\n'); fs.writeFileSync(path.join(subs, 'agent-abc123.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'Tìm chỗ đọc phiên', model: 'haiku', finished: true }));
   const probe = net.createServer(); await new Promise(r => probe.listen(0, '127.0.0.1', r)); const port = probe.address().port; await new Promise(r => probe.close(r));
-  fs.writeFileSync(cfg, JSON.stringify({ port, dataDir: path.join(tmp, 'data') }));
+  fs.writeFileSync(cfg, JSON.stringify({ port, dataDir: path.join(tmp, 'data'), modelProfiles: [{ id: 'codex-b', label: 'Codex · tài khoản B · m1 · high', provider: 'codex-cli', model: 'm1', effort: 'high', home: path.join(home, '.codex-b') }] }));
   let out = ''; const child = fork(path.join(ROOT, 'server.js'), [], { env: { ...process.env, VP_CONFIG_FILE: cfg, PORT: String(port), USERPROFILE: home, HOME: home, APPDATA: home, LOCALAPPDATA: home }, execArgv: [], windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   child.stdout.on('data', c => out += c); child.stderr.on('data', () => {});
   const base = 'http://127.0.0.1:' + port, get = route => fetch(base + route, { signal: AbortSignal.timeout(6000) });
@@ -63,7 +69,12 @@ async function http() {
     for (const route of ['/attention.html', '/harness.html', '/attention.js', '/harness.js', '/session-attention.js', '/operations.css']) assert.equal((await get(route)).status, 200, route);
     let machine = { sessions: [] }; for (let i = 0; i < 50 && !machine.sessions.length; i++) { const r = await get('/attention/state'); assert.equal(r.status, 200, 'machine state needs no selected project'); machine = await r.json(); if (!machine.sessions.length) await new Promise(r => setTimeout(r, 200)); }
     assert.ok(Array.isArray(machine.sessionAsks)); const other = machine.sessions.find(x => x.sessionId === id2);
-    assert.ok(other, 'session of another folder is listed'); assert.equal(other.project, 'du-an-khac'); assert.ok(!JSON.stringify(machine).includes(JSON.stringify(tmp).slice(1, -1)), 'no full paths leave the server'); assert.ok(machine.sessions.every(x => !('cwd' in x)));
+    assert.ok(other, 'session of another folder is listed'); assert.equal(other.project, 'du-an-khac'); assert.equal(other.folder, elsewhere, 'folder of the session'); assert.equal(other.account, 'codex'); assert.ok(machine.sessions.every(x => !('cwd' in x)));
+    for (let i = 0; i < 50 && !(machine.sessions.some(x => x.sessionId === id4) && machine.sessions.some(x => x.sessionId === id3 && x.subs.length)); i++) { await new Promise(r => setTimeout(r, 200)); machine = await (await get('/attention/state')).json(); }
+    assert.equal(machine.sessions.find(x => x.sessionId === id4)?.account, 'codex-1', 'second Codex home is its own account');
+    const labels = Object.fromEntries((machine.accounts || []).map(a => [a.id, a.label])); assert.equal(labels['codex-1'], 'Codex · tài khoản B'); assert.equal(labels.claude, 'Claude');
+    const main = machine.sessions.find(x => x.sessionId === id3); assert.ok(main, 'Claude session listed'); assert.equal(main.account, 'claude');
+    assert.deepEqual(main.subs.map(x => [x.id, x.title, x.type, x.finished]), [['abc123', 'Tìm chỗ đọc phiên', 'Explore', true]], 'Claude sub-sessions under the main one');
     assert.equal((await post('/desktop/open-session', { scope: 'machine', platform: 'codex', sessionId: id1, requestId: 'machine-request-1234' })).status, 404, 'machine scope still needs a real session');
     assert.equal((await post('/desktop/open-session', {})).status, 409);
     assert.equal((await post('/desktop/open-session', {}, { Origin: 'https://outside.invalid' })).status, 403);
@@ -75,7 +86,7 @@ async function http() {
     assert.equal((await post('/desktop/start-harness', { ...input, confirm: false, goal: 'A fixture harness request' })).status, 400);
     const state = await (await get('/state')).json(); assert.ok(Array.isArray(state.sessions)); assert.ok(Array.isArray(state.sessionAsks));
     await post('/workspace/leave', {});
-    console.log('PASS HTTP: machine-wide attention without a project (project names only, no paths), new pages, JSON/Origin boundaries, selected project/generation/session membership, no native launch, per-session state.');
+    console.log('PASS HTTP: machine-wide attention without a project (accounts per Codex home, folder, Claude sub-sessions), new pages, JSON/Origin boundaries, selected project/generation/session membership, no native launch, per-session state.');
   } finally { if (child.exitCode === null) child.kill(); }
 }
 (async () => { await unit(); await http(); console.log('PASS operations (no real model or native app launched).'); })().catch(e => { console.error(e); process.exitCode = 1; });

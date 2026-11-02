@@ -30,7 +30,7 @@
   async function gather(getJson) {
     const machine = await getJson('/attention/state');
     const [project, runner] = await Promise.all([getJson('/state').catch(() => null), getJson('/runner/status').catch(() => null)]);
-    return { state: { now: machine.now, sessions: machine.sessions || [], sessionAsks: machine.sessionAsks || [], agents: (project?.agents || []).filter(a => a.harness) }, runner };
+    return { state: { now: machine.now, sessions: machine.sessions || [], sessionAsks: machine.sessionAsks || [], accounts: machine.accounts || [], agents: (project?.agents || []).filter(a => a.harness) }, runner };
   }
   const SEEN_SCOPE = 'all';
   const api = { items, readSeen, gather, SEEN_SCOPE };

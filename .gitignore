@@ -16,3 +16,6 @@ secrets/
 workspaces/
 work/
 .taste-skill/
+
+# worktree tạm của harness (thợ Codex làm việc ở đây)
+.harness/
