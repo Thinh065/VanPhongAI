@@ -30,7 +30,8 @@ function staticChecks() {
     assert.ok(dock.includes("'" + href), 'dock thiếu ' + href);
   // Trang chờ xóa: không còn trong menu.
   for (const href of ['/agent.html', '/congviec.html', '/hopthu.html', '/noiquy.html', '/environment.html']) assert.ok(!dock.includes("'" + href + "'"), 'menu còn ' + href);
-  for (const label of ['Văn phòng', 'Cần bạn xử lý', 'Harness', 'Công cụ', 'Tài khoản AI', 'Nhật ký', 'Rời dự án']) assert.ok(dock.includes(label), 'dock thiếu ' + label);
+  assert.ok(!dock.includes("'Cần bạn xử lý','check'"), 'Cần bạn xử lý gộp dưới mục Phiên, không còn mục riêng');
+  for (const label of ['Văn phòng', 'Phiên', 'Harness', 'Công cụ', 'Tài khoản AI', 'Nhật ký', 'Rời dự án']) assert.ok(dock.includes(label), 'dock thiếu ' + label);
   // Bộ màu phẳng: các CSS riêng của trang không được quay lại kính/gradient/màu xanh tím cũ.
   for (const f of ['home.css', 'operations.css', 'projects.css', 'session-rail.css']) {
     const text = read(f);
