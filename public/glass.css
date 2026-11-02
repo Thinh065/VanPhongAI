@@ -16,6 +16,12 @@
   --live: #4cc38a; --live-deep: #1f3a2c; --warn: #e3a843; --bad: #ef6a7e; --done: #8fd3b0;
   --live-soft: rgba(76, 195, 138, .14); --warn-soft: rgba(227, 168, 67, .14); --bad-soft: rgba(239, 106, 126, .14);
   --blur: 0px; --r-xl: 12px; --r-lg: 10px; --r-md: 8px; --r-pill: 999px;
+  /* Thang chữ chỉ 4 cỡ cho mọi trang (không chữ nào dưới 13px): tiêu đề trang, tiêu đề khối, nội dung, ghi chú.
+     Độ đậm chỉ 400 / 600. Phân cấp bằng cỡ + độ đậm + màu (--text / --muted), không thêm tầng chữ xám thứ ba. */
+  --fs-title: 22px; --fs-section: 16px; --fs-body: 14px; --fs-meta: 13px;
+  --lh-body: 1.5; --lh-tight: 1.25;
+  /* Nhịp khoảng cách: nhóm chặt 8, giữa phần tử 12–16, giữa khối 24–32. */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   /* Horizontal bar height is updated by workspace-ui.js. */
@@ -31,7 +37,11 @@
 }
 * { box-sizing: border-box; }
 html { min-height: 100%; isolation: isolate; scroll-padding-top: calc(var(--ws-h) + 20px); background: var(--bg-1) !important; }
-body { background: transparent !important; color: var(--text); font-family: var(--font); }
+body { background: transparent !important; color: var(--text); font-family: var(--font); font-size: var(--fs-body); line-height: var(--lh-body); }
+p, li, dd { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; line-height: var(--lh-tight); }
+::selection { background: rgba(239, 138, 95, .32); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: #3a3a41 transparent; }
 /* Số liệu đứng thẳng cột ở mọi nơi có số. */
 .num, .vp-num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
