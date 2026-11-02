@@ -30,6 +30,17 @@ function staticChecks() {
   // Trang chờ xóa: không còn trong menu.
   for (const href of ['/agent.html', '/congviec.html', '/hopthu.html', '/noiquy.html', '/environment.html']) assert.ok(!dock.includes("'" + href + "'"), 'menu còn ' + href);
   for (const label of ['Văn phòng', 'Cần bạn xử lý', 'Harness', 'Công cụ', 'Tài khoản AI', 'Nhật ký', 'Rời dự án']) assert.ok(dock.includes(label), 'dock thiếu ' + label);
+  // Bộ màu phẳng: các CSS riêng của trang không được quay lại kính/gradient/màu xanh tím cũ.
+  for (const f of ['home.css', 'operations.css', 'projects.css', 'session-rail.css']) {
+    const text = read(f);
+    assert.ok(!/gradient\(|backdrop-filter/.test(text), f + ' không được dùng gradient hay backdrop-filter');
+    assert.ok(!/#3fe0c5|#ffc65c|#b6fff1|rgba\(\s*(?:3|4|27|33),\s*(?:6|8|39|46)/i.test(text), f + ' không được dùng màu xanh tím cũ');
+  }
+  // Thanh phiên: nút Phiên ẩn/hiện, nhớ lựa chọn, và nút Ẩn trong thanh.
+  const rail = read('session-rail.js'), railCss = read('session-rail.css');
+  assert.ok(rail.includes("vp-rail:collapsed") && rail.includes('srail-collapse') && rail.includes("'srail-collapsed'"), 'thanh phiên phải có nút ẩn/hiện và nhớ lựa chọn');
+  assert.ok(/body\.srail-collapsed \.srail\s*\{\s*display:\s*none/.test(railCss), 'thanh phiên đã ẩn phải display:none');
+  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(rail), 'session-rail.js không được dùng innerHTML');
   console.log('PASS static: id các khối, không innerHTML/eval/địa chỉ ngoài, mọi trang nạp glass.css, dock đủ mục.');
 }
 

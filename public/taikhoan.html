@@ -3,49 +3,50 @@
 .tk-sub{margin:0}
 .tk-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
 .tk-bar p{margin:0;font-size:13px}
-.tk-bar button{min-height:44px}
-#status.error{color:#ffb4ab}
-.tk-total{background:var(--surface);border-radius:var(--r-lg);padding:16px 20px;margin-bottom:20px}
+#status.error{color:var(--bad)}
+.tk-total,.tk-card,.tk-about{background:var(--surface-1);border-radius:8px}
+.tk-total{padding:16px 20px;margin-bottom:16px}
 .tk-total h2{margin-bottom:4px}
 .tk-total>p{font-size:13px;margin:0 0 12px}
 .tk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
-.tk-card{background:var(--surface);border-radius:var(--r-lg);padding:16px 20px;min-width:0;border:1px solid transparent}
-.tk-card.overlap{opacity:.8;border-color:var(--line);border-style:dashed}
+.tk-card{padding:16px 20px;min-width:0}
+.tk-card.overlap{opacity:.8;border-style:dashed;border-color:var(--edge)}
 .tk-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
 .tk-head h3{font-size:16px;font-weight:600;margin:0;overflow-wrap:anywhere;min-width:0}
-.tk-head:has(.tk-chips){flex-direction:column;gap:8px}.tk-chips{display:flex;flex-wrap:wrap;gap:6px}.tk-kind{flex-shrink:0;font-size:12px;color:var(--ink);background:var(--raised);border-radius:999px;padding:2px 10px;white-space:nowrap}
-.tk-note{font-size:12.5px;color:var(--muted);margin:0 0 8px}
-.tk-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:4px 0 8px}
-.tk-table th,.tk-table td{padding:6px 0;border-bottom:1px solid var(--line);text-align:right;font-weight:400;white-space:nowrap}
-.tk-table th:first-child,.tk-table td:first-child{text-align:left;color:var(--muted);white-space:normal;padding-right:8px}
-.tk-table thead th{font-size:12px;color:var(--faint);padding-top:0}
-.tk-table td{font-size:14px}
+.tk-head:has(.tk-chips){flex-direction:column;gap:8px}.tk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tk-kind{flex-shrink:0;font-size:12px;color:var(--muted);background:var(--surface-2);border:1px solid var(--edge-soft);border-radius:6px;padding:1px 8px;white-space:nowrap}
+.tk-note{font-size:12px;color:var(--muted);margin:0 0 8px}
+.tk-note.warn{color:var(--warn)}
+.tk-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-variant-numeric:tabular-nums;margin:4px 0 8px}
+.tk-table th,.tk-table td{padding:6px 0 6px 12px;border-bottom:1px solid var(--edge-soft);text-align:right;font-weight:400;white-space:nowrap}
+.tk-table th:first-child,.tk-table td:first-child{text-align:left;color:var(--muted);white-space:normal;padding:6px 8px 6px 0;font-family:var(--font)}
+.tk-table thead th{font-family:var(--font);font-size:12px;color:var(--faint);padding-top:0}
+.tk-table td{font-size:13px}
 .tk-table td[title]{cursor:help}
-#total-body .tk-table{max-width:560px}
+#total-body .tk-table{max-width:620px}
 .tk-facts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);margin:4px 0 8px}
-.tk-facts strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.tk-facts .warn strong{color:#ffb4ab}
+.tk-facts strong{color:var(--ink);font:600 13px var(--mono);font-variant-numeric:tabular-nums}
+.tk-facts .warn strong{color:var(--bad)}
 .tk-quota{margin:10px 0}
 .tk-quota-line{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:4px}
-.tk-quota-line span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
-.tk-meter{height:8px;border-radius:4px;background:var(--raised);overflow:hidden}
-.tk-meter>i{display:block;height:100%;background:var(--accent);border-radius:4px}
-.tk-meter>i.hi{background:#f0a35e}.tk-meter>i.max{background:#ff8a7e}.tk-meter>i.old{background:#6b6b6b}
+.tk-quota-line span:last-child{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
+.tk-meter{height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.tk-meter>i{display:block;height:100%;background:var(--accent-hue);border-radius:3px}
+.tk-meter>i.hi{background:var(--warn)}.tk-meter>i.max{background:var(--bad)}.tk-meter>i.old{background:var(--faint)}
 .tk-quota small{display:block;margin-top:4px;color:var(--muted);font-size:12px}
-.tk-card details{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.tk-card details{margin-top:8px;border-top:1px solid var(--edge-soft);padding-top:8px}
 .tk-card summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-size:13px;color:var(--muted)}
-.tk-card summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.tk-src{padding:8px 0;border-bottom:1px solid var(--line)}
+.tk-card summary:hover,.tk-about summary:hover{color:var(--text)}
+.tk-src{padding:8px 0;border-bottom:1px solid var(--edge-soft)}
 .tk-src:last-child{border-bottom:0}
 .tk-src strong{display:block;font-weight:500;font-size:13px;margin-bottom:2px}
-.tk-src p{margin:0;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--muted);overflow-wrap:anywhere}
-.tk-about{margin-top:24px;background:var(--surface);border-radius:var(--r-lg);padding:12px 20px}
-.tk-about summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
-.tk-about summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.tk-src p{margin:0;font:12px var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);overflow-wrap:anywhere}
+.tk-about{margin-top:20px;padding:12px 20px}
+.tk-about summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:500}
 .tk-about ul{margin:0 0 8px;padding-left:20px;color:var(--muted);font-size:13px}
 .tk-about li{margin-bottom:6px}
-.tk-live{color:var(--accent)}
-@media(max-width:760px){.tk-total,.tk-card,.tk-about{padding-left:16px;padding-right:16px}.tk-table td{font-size:13px}.tk-head{flex-wrap:wrap}}
+.tk-live{color:var(--accent-hue)}
+@media(max-width:760px){.tk-total,.tk-card,.tk-about{padding-left:16px;padding-right:16px}.tk-table td{font-size:12px}.tk-head{flex-wrap:wrap}}
 </style></head><body>
 <main><div class="title"><div><h1>Tài khoản AI</h1><p class="tk-sub">Lượng token của từng tài khoản AI trên máy này, gom về một chỗ.</p></div></div>
 <div class="tk-bar"><button type="button" id="refresh">Làm mới</button><p id="status" role="status" aria-live="polite">Đang tải số liệu…</p></div>
@@ -58,7 +59,7 @@
 <li><strong>9Router</strong>: đọc cơ sở dữ liệu cục bộ của 9Router ở chế độ chỉ đọc, chỉ các cột đếm token và trạng thái, không đọc khóa hay token đăng nhập. Cột "Tổng" là toàn bộ lịch sử 9Router.</li>
 <li>Lượt chạy qua 9Router chỉ 9Router đếm được theo tài khoản; phía văn phòng chỉ thấy tổng nên hiện ở mục "lượt của văn phòng" để đối chiếu và không cộng vào tổng.</li>
 <li>Hạn mức (%) lấy từ sự kiện mới nhất trong nhật ký phiên Codex, nên chỉ cập nhật khi tài khoản đó vừa chạy phiên tương tác. Số cũ được ghi rõ giờ ghi nhận.</li>
-<li>"Đọc lại từ đệm" là phần ngữ cảnh đã gửi trước đó và được nhà cung cấp tính rẻ hơn; "Vào" là phần mới. Cùng một tài khoản ChatGPT đăng nhập ở cả Codex CLI lẫn 9Router sẽ hiện hai thẻ riêng vì máy không nhận ra chúng là một.</li>
+<li>"Đọc lại từ bộ nhớ đệm" là phần ngữ cảnh đã gửi trước đó và được nhà cung cấp tính rẻ hơn; "Vào" là phần mới. Cùng một tài khoản ChatGPT đăng nhập ở cả Codex CLI lẫn 9Router sẽ hiện hai thẻ riêng vì máy không nhận ra chúng là một.</li>
 <li>Số lỗi và số lần bị giới hạn (429) với Codex chỉ lấy từ lượt văn phòng giao việc và Harness; nhật ký phiên tương tác không ghi lỗi. Ngày tính theo giờ máy.</li>
 </ul></details>
 </main></body></html>

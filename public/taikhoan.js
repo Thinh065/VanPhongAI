@@ -20,7 +20,7 @@ function usageTable(cols){
  const t=el('table','tk-table');
  const head=el('thead'),hr=el('tr');hr.append(el('th',null,''));for(const [name] of cols)hr.append(el('th',null,name));head.append(hr);t.append(head);
  const body=el('tbody');
- for(const [label,key] of [['Vào (mới)','input'],['Đọc lại từ đệm','cached'],['Ra','output'],['Số lượt','requests']]){
+ for(const [label,key] of [['Vào (mới)','input'],['Đọc lại từ bộ nhớ đệm','cached'],['Ra','output'],['Số lượt','requests']]){
   const tr=el('tr');tr.append(el('td',null,label));for(const [,u] of cols)tr.append(cell(u[key]));body.append(tr);
  }
  t.append(body);return t;

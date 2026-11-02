@@ -2,22 +2,26 @@
 // Ô được tạo một lần cho mỗi người đang chọn và giữ nguyên khi thẻ cập nhật mỗi giây, để không mất chữ đang gõ.
 (function () {
   const css = `
-.chat{margin-top:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:9px;font-size:12px}
-.chat .ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#ecc970;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
-.chat .ch small{color:#8a929c;font-weight:500;letter-spacing:0;text-transform:none}
-.chat textarea{width:100%;min-height:62px;margin-top:6px;resize:vertical;background:#050608;color:#eee;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:7px 9px;font:inherit;font-size:12.5px;line-height:1.4}
-.chat textarea:focus{outline:none;border-color:rgba(236,201,112,.6)}
+.chat{margin-top:10px;border-top:1px solid var(--edge-soft);padding-top:10px;font-size:13px}
+.chat .ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--text);font-weight:600;font-size:13px}
+.chat .ch small{color:var(--faint);font-weight:400}
+.chat textarea{width:100%;min-height:62px;margin-top:6px;resize:vertical;background:var(--bg-1);color:var(--text);border:1px solid var(--edge);border-radius:6px;padding:7px 9px;font:inherit;font-size:13px;line-height:1.4}
+.chat textarea:focus{outline:none;border-color:var(--accent-hue);box-shadow:0 0 0 1px var(--accent-hue)}
 .chat .row{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
-.chat button{cursor:pointer;font:inherit;font-size:12px;font-weight:700;border-radius:8px;padding:5px 12px;border:0;background:#ecc970;color:#000}
-.chat button.gh{background:none;border:1px solid rgba(255,255,255,.16);color:#bbb;font-weight:500}
+.chat button{cursor:pointer;font:inherit;font-size:13px;font-weight:600;border-radius:6px;padding:6px 12px;min-height:32px;border:0;background:var(--accent-hue);color:var(--accent-ink)}
+.chat button:hover{background:#f5a07a}
+.chat button.gh{background:none;border:1px solid var(--edge);color:var(--muted);font-weight:500}
+.chat button.gh:hover{background:var(--surface-2);color:var(--text)}
+.chat button:focus-visible{outline:2px solid var(--accent-hue);outline-offset:2px}
 .chat button:disabled{opacity:.5;cursor:default}
-.chat input{width:110px;background:#050608;color:#eee;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:5px 8px;font:inherit;letter-spacing:.2em}
-.chat .err{color:#e8a39b;font-size:11.5px}
-.chat .note{color:#8a929c;font-size:11px;line-height:1.45;margin-top:5px}
+.chat input{width:110px;background:var(--bg-1);color:var(--text);border:1px solid var(--edge);border-radius:6px;padding:5px 8px;font:inherit;font-family:var(--mono);letter-spacing:.2em}
+.chat input:focus{outline:none;border-color:var(--accent-hue);box-shadow:0 0 0 1px var(--accent-hue)}
+.chat .err{color:var(--bad);font-size:12px}
+.chat .note{color:var(--faint);font-size:12px;line-height:1.45;margin-top:5px}
 .chat .hist{margin-top:7px;display:grid;gap:4px}
-.chat .hist div{font-size:11.5px;color:#cfcfcf;background:rgba(255,255,255,.03);border-radius:7px;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat .hist b{font-weight:700;margin-right:5px}
-.chat .s-ok{color:#7ccf9b}.chat .s-wait{color:#ecc970}.chat .s-bad{color:#e8a39b}`;
+.chat .hist div{font-size:12px;color:var(--muted);background:var(--surface-2);border-radius:6px;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat .hist b{font-weight:600;margin-right:5px;color:var(--text)}
+.chat .s-ok{color:var(--live)}.chat .s-wait{color:var(--warn)}.chat .s-bad{color:var(--bad)}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const getPin = () => { try { return localStorage.getItem("vp-pin") || ""; } catch { return ""; } };

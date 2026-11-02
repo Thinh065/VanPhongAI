@@ -187,7 +187,7 @@
       paint('kpis', [active, items.length, tokensToday(usage), run && run.merged, run && run.total], () => [
         ['Thợ đang làm', String(active), active ? 'live' : 'plain', ''],
         ['Chờ bạn', String(items.length), items.length ? 'warn' : 'plain', 'mọi dự án trên máy'],
-        ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'plain', 'chưa tính phần đọc lại từ đệm'],
+        ['Token hôm nay', usage ? fmt(tokensToday(usage)) : '—', 'plain', 'không tính phần đọc lại từ bộ nhớ đệm'],
         ['Đã gộp', run ? run.merged + '/' + run.total : '—', 'plain', run ? 'đầu việc của lượt mới nhất' : 'chưa có lượt harness'],
       ].map(([label, value, tone, note]) => { const b = el('div', 'kpi tone-' + tone); b.append(el('span', 'kpi-label', label), el('span', 'kpi-value', value)); if (note) b.append(el('span', 'kpi-note', note)); return b; }));
 

@@ -5,32 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tin nhắn</title>
 <style>
-:root{--bg:#000;--panel:#070707;--panel2:#0b0b0b;--line:#1a1a1a;--line2:#242424;--text:#f2f2f2;--mute:#a6a6a6;--mute2:#a3a3a3;--gold:#ecc970;--ok:#7ccf9b;--bad:#e8a39b;--claude:#d9734a;--codex:#3f8fd9;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root{--claude:#d9734a;--codex:#3f8fd9}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.head{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a0a0a,#050505)}
-.brand{display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:10px;background:var(--gold);color:#000;display:grid;place-items:center;font-weight:800;font-size:18px}
-.brand b{font-size:16px;display:block}.brand small{font-size:12px;color:var(--mute2);letter-spacing:.04em;text-transform:uppercase}
+html,body{margin:0;color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.head{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--edge-soft)}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:8px;background:var(--accent-hue);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:18px}
+.brand h1{margin:0;font-size:16px;font-weight:600;line-height:1.3}.brand small{display:block;font-size:13px;color:var(--faint)}
 main{padding:14px 18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:1500px;margin:0 auto}
 .filters{display:flex;gap:6px;flex-wrap:wrap}
-.filters button{font:inherit;font-size:12px;color:var(--mute);background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:5px 12px;cursor:pointer}
-.filters button.on{color:#000;background:var(--gold);border-color:var(--gold);font-weight:700}
-.msg{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
-.msg.owner{border-color:#4a3e1f}
-.msg time{font-family:var(--mono);font-size:12px;color:var(--mute2)}
-.who{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.filters button{font:inherit;font-size:13px;color:var(--muted);background:var(--surface-1);border:1px solid var(--edge);border-radius:6px;padding:6px 12px;min-height:32px;cursor:pointer}
+.filters button:hover{background:var(--surface-2);color:var(--text)}
+.filters button.on{color:var(--text);background:var(--surface-3);box-shadow:inset 0 -2px 0 var(--accent-hue);font-weight:600}
+.msg{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;padding:12px 14px;background:var(--surface-1);border:1px solid var(--edge-soft);border-radius:8px}
+.msg.owner{border-left:2px solid var(--accent-hue)}
+.msg time{font-family:var(--mono);font-size:13px;color:var(--faint)}
+.who{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .who i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.who span{color:var(--mute2);font-weight:500}
-.body{margin-top:5px;font-size:13px;color:#d8d8d8;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-.empty{color:var(--mute2);font-size:13px;line-height:1.6;padding:20px 0}
-.note{font-size:12px;color:var(--mute2)}
+.who span{color:var(--faint);font-weight:400}
+.body{margin-top:5px;font-size:13px;color:var(--muted);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:13px;line-height:1.6;padding:20px 0}
+.empty.err{color:var(--bad)}
+.note{font-size:13px;color:var(--faint)}
 @media (max-width:900px){.brand small{display:none}main{padding:12px 16px}.msg{grid-template-columns:1fr;gap:4px}}
 </style>
 <link rel="stylesheet" href="/glass.css">
 </head>
 <body>
 <header class="head">
-  <div class="brand"><div class="logo">V</div><div><b>Tin nhắn</b><small>Giám đốc giao việc · các phiên nhắn nhau · 24 giờ</small></div></div>
+  <div class="brand"><div class="logo">V</div><div><h1>Tin nhắn</h1><small>Giám đốc giao việc và các phiên nhắn nhau trong 24 giờ</small></div></div>
 </header>
 <main>
   <div class="filters" id="filters"></div>
@@ -41,7 +43,7 @@ main{padding:14px 18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap
 "use strict";
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-const PCOL = { codex: "#3f8fd9", claude: "#d9734a", human: "#ecc970" };
+const PCOL = { codex: "#3f8fd9", claude: "#d9734a", human: "#ef8a5f" };
 const hm = (ms) => new Date(ms).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
 let who = "all", last = null, sig = "";
 function render(s) {
@@ -69,7 +71,7 @@ function render(s) {
     c.append(w, h("div", "body", e.body || e.title)); m.appendChild(c); L.appendChild(m);
   }
 }
-async function load() { try { const r = await fetch("state", { cache: "no-store" }); if (r.ok) render(await r.json()); } catch {} }
+async function load() { try { const r = await fetch("state", { cache: "no-store" }); if (r.ok) render(await r.json()); else throw new Error(); } catch { if (!last) { const L = $("list"); L.textContent = ""; L.appendChild(h("div", "empty err", "Không kết nối được máy chủ văn phòng. Trang sẽ tự thử lại sau vài giây.")); } } }
 load(); setInterval(load, 3000);
 </script>
 <script src="/workspace-ui.js" defer></script>

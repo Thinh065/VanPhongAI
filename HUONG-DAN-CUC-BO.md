@@ -372,3 +372,15 @@ Giữ thứ tự Chờ bạn / Đang làm / Rảnh, trong mỗi trạng thái nh
 Kiểm chứng: verify-operations và verify-home đạt; trình duyệt với dữ liệu giả kiểm menu, bàn phím, focus khi polling, lọc kết hợp và lưu qua tải lại, hai folder trùng tên, tìm bằng đường dẫn, số đếm, mở đúng toàn bộ mã phiên qua launcher giả, màn 1440/768/390 không tràn ngang. Không gọi model, không mở phiên Claude hay Harness thật.
 
 Đo giao diện cuối bằng inspector: 0 FAIL ở 1440/768/390 với các ngoại lệ theme kính và bóng của menu/ngăn kéo đã chọn. Ba cảnh báo còn lại thuộc nền màu/viền kính sẵn có và hai danh sách có độ dài khác nhau; giữ nguyên thay vì kéo giãn thẻ rỗng. Ảnh trước/sau và kiểm tra tương tác nằm trong `work/rail-refresh/` (dữ liệu thử, không vào git).
+
+## 03/11/2026 — Rà giao diện theo bộ màu phẳng, thanh phiên ẩn/hiện
+
+Các trang Tổng quan, Tài khoản AI, Harness, Cần bạn xử lý, Chọn dự án và thanh phiên trái đã bỏ hết kính/gradient/glow/màu xanh tím cũ, dùng token của `glass.css`: bề mặt phẳng tách bằng một bậc sáng hoặc viền 1px, bán kính 8px (khối) và 6px (thứ nằm trong khối), số liệu dùng `--mono` tabular, nút chính cam san hô, nút phụ viền xám, mục đang chọn có vạch cam 2px. Chỉ menu thả xuống, khung chi tiết phiên và thẻ nhỏ trên văn phòng 3D còn một bóng nhẹ vì chúng nổi lên trên trang.
+
+Thanh phiên trái: nút **Phiên** trên thanh điều hướng (và nút **Ẩn** ở đầu thanh) ẩn/hiện thanh trên máy rộng; lựa chọn được nhớ ở `vp-rail:collapsed`, `--ws-l` về 0 khi ẩn nên trang và văn phòng 3D rộng ra đúng bằng bề rộng thanh. Trên máy hẹp (≤ 1100px) nút này vẫn mở/đóng ngăn kéo như cũ. Tiêu đề nhóm Chờ bạn / Đang làm / Rảnh có chấm màu, số phiên và dính ở đầu danh sách khi cuộn; đường dẫn folder một dòng, cắt bằng dấu "…" (đủ đường dẫn ở title).
+
+Chỗ bất tiện đã sửa: Tổng quan — bốn "quả cầu" số liệu thành một khung chia cột, "Chờ bạn" và "Hạn mức" xếp chồng để khỏi lệch chiều cao hoặc để trống, chữ "đệm" thành "bộ nhớ đệm"; Tài khoản AI — số trong bảng không còn dính nhau ở 390px; Cần bạn xử lý — danh sách "Từng phiên AI" (hàng chục phiên) nằm trong khung dính tự cuộn thay vì kéo cả trang dài hàng chục nghìn px; Harness — ô thông báo trống không còn chừa khoảng trắng.
+
+`verify-home.cjs` thêm kiểm: CSS riêng của trang không có `gradient(`/`backdrop-filter`/màu xanh tím cũ, thanh phiên có nút ẩn/hiện và không dùng `innerHTML`. Ảnh trước/sau nằm ở `.taste-skill/before-<trang>/` và `after-<trang>/` (thư mục bị Git bỏ qua).
+
+Nhóm trang cũ cùng đợt này: `board`, `2d`, `index` (chỉ lớp giao diện, cảnh 3D giữ nguyên), `tongquan`, `hieusuat`, `tinnhan` và ô nhắn tin trong `chat-ui.js` đổi sang token phẳng, bỏ chữ hoa giãn chữ, thêm `<h1>`, hàng/thẻ bấm được có focus bàn phím và viền cam, thêm trạng thái rỗng/lỗi còn thiếu (Tin nhắn báo khi mất kết nối), cột sparkline của Bảng điều hành thu nhỏ để không còn cắt cột "60 phút". Bốn màu điểm của Hiệu suất thành một màu cam ở bốn độ đậm. Còn lại: `board` có cảnh báo `panel-void` (màn cố định 100vh khi dữ liệu ít), `index` nhiều chữ nhỏ của nhãn 3D; `agent/congviec/hopthu/noiquy/environment` (trang ẩn) chưa đụng tới.

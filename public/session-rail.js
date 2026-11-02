@@ -70,7 +70,10 @@
   const accountPicker = makePicker('srail-account', 'Tài khoản', () => { store.set('vp-rail:account', acc.value); draw(); }), acc = accountPicker.button;
   const folderPicker = makePicker('srail-folder', 'Folder', () => { store.set('vp-rail:folder', folder.value); draw(); }), folder = folderPicker.button;
   const search = el('input'); search.type = 'search'; search.placeholder = 'Tìm phiên hoặc đường dẫn…'; search.setAttribute('aria-label', 'Tìm phiên hoặc đường dẫn folder');
-  head.append(accountPicker.root, folderPicker.root, search);
+  // Hàng đầu: tên khối và nút ẩn thanh (giống thanh bên của các ứng dụng khác).
+  const top = el('div', 'srail-top'), collapse = el('button', 'srail-collapse', 'Ẩn'); collapse.type = 'button'; collapse.title = 'Ẩn thanh phiên'; collapse.setAttribute('aria-label', 'Ẩn thanh phiên');
+  top.append(el('span', 'srail-title', 'Phiên AI'), collapse);
+  head.append(top, accountPicker.root, folderPicker.root, search);
   const list = el('div', 'srail-list');
   const foot = el('p', 'srail-foot', 'Đang đọc các phiên…');
   rail.append(head, list, foot);
@@ -78,17 +81,30 @@
   document.body.append(rail, pane);
   document.body.dataset.sessionRail = 'true';
 
-  // Điện thoại / máy hẹp: thanh ẩn, mở bằng nút "Phiên" trên thanh điều hướng.
+  // Máy rộng: nút "Phiên" trên thanh điều hướng ẩn/hiện thanh, lựa chọn được nhớ. Máy hẹp: thanh ẩn sẵn, nút mở ra như ngăn kéo.
   const narrow = matchMedia('(max-width: 1100px)');
-  const toggle = el('button', 'srail-toggle', 'Phiên'); toggle.type = 'button'; toggle.setAttribute('aria-controls', 'session-rail'); toggle.setAttribute('aria-expanded', 'false');
+  const toggle = el('button', 'srail-toggle', 'Phiên'); toggle.type = 'button'; toggle.setAttribute('aria-controls', 'session-rail'); toggle.setAttribute('aria-expanded', 'true');
+  const NS = 'http://www.w3.org/2000/svg', glyph = document.createElementNS(NS, 'svg'), frame = document.createElementNS(NS, 'rect'), divider = document.createElementNS(NS, 'path');
+  glyph.setAttribute('viewBox', '0 0 20 20'); glyph.setAttribute('aria-hidden', 'true');
+  for (const [k, v] of Object.entries({ x: 3, y: 4, width: 14, height: 12, rx: 2 })) frame.setAttribute(k, v);
+  divider.setAttribute('d', 'M8 4v12'); glyph.append(frame, divider); toggle.prepend(glyph);
   const badge = el('b', 'srail-toggle-n'); badge.hidden = true; toggle.append(badge);
-  const placeToggle = () => { const bar = document.getElementById('workspace-shell'); if (bar && !bar.contains(toggle)) bar.prepend(toggle); };
+  const placeToggle = () => { const bar = document.getElementById('workspace-shell'); if (bar && !bar.contains(toggle)) { const brand = bar.querySelector('.ws-brand'); brand ? brand.after(toggle) : bar.prepend(toggle); } };
   placeToggle(); new MutationObserver(placeToggle).observe(document.body, { childList: true });
-  const setOpen = open => { document.body.classList.toggle('srail-open', open); toggle.setAttribute('aria-expanded', String(open)); if (!open) { accountPicker.close(false); folderPicker.close(false); } };
-  toggle.onclick = () => setOpen(!document.body.classList.contains('srail-open'));
-  // Trang 3D và các trang khác đọc --ws-l để chừa chỗ bên trái.
-  const offset = () => document.documentElement.style.setProperty('--ws-l', narrow.matches ? '0px' : rail.offsetWidth + 'px');
-  offset(); narrow.addEventListener('change', () => { setOpen(false); offset(); }); addEventListener('resize', offset);
+  let collapsed = store.get('vp-rail:collapsed') === '1';
+  const closePickers = () => { accountPicker.close(false); folderPicker.close(false); };
+  // --ws-l: bề rộng thanh bên trái; trang 3D và các trang khác đọc nó để chừa chỗ.
+  const offset = () => document.documentElement.style.setProperty('--ws-l', narrow.matches || collapsed ? '0px' : rail.offsetWidth + 'px');
+  const sync = () => {
+    document.body.classList.toggle('srail-collapsed', collapsed && !narrow.matches);
+    const shown = narrow.matches ? document.body.classList.contains('srail-open') : !collapsed;
+    toggle.setAttribute('aria-expanded', String(shown)); toggle.title = shown ? 'Ẩn thanh phiên' : 'Hiện thanh phiên'; offset();
+  };
+  const setOpen = open => { document.body.classList.toggle('srail-open', open); if (!open) closePickers(); sync(); };
+  const setCollapsed = c => { collapsed = c; store.set('vp-rail:collapsed', c ? '1' : '0'); if (c) closePickers(); sync(); };
+  toggle.onclick = () => narrow.matches ? setOpen(!document.body.classList.contains('srail-open')) : setCollapsed(!collapsed);
+  collapse.onclick = () => { if (narrow.matches) setOpen(false); else setCollapsed(true); toggle.focus(); };
+  sync(); narrow.addEventListener('change', () => { setOpen(false); sync(); }); addEventListener('resize', offset);
 
   // ---- Dữ liệu ----
   let state = null, runner = null, selected = store.get('vp-rail:selected') || '', open = new Set(), busy = false, sig = '', lastErr = '';
@@ -122,7 +138,7 @@
       const out = [];
       for (const [k, label, rows] of G) {
         if (!rows.length) continue;
-        const gh = el('div', 'srail-group'); gh.append(el('span', null, label + ' · ' + rows.length));
+        const gh = el('div', 'srail-group ' + k), gl = el('span', 'srail-group-label'); gl.append(el('i', 'srail-dot ' + k), document.createTextNode(label), el('b', null, String(rows.length))); gh.append(gl);
         if (k === 'wait' && rows.some(x => ['reply', 'question'].includes(waiting.get(x.key)?.kind))) { const all = el('button', 'srail-allseen', 'Đã xem hết'); all.type = 'button'; all.title = 'Ẩn phản hồi và câu hỏi đang lọc; giữ yêu cầu duyệt quyền và yêu cầu nhập trực tiếp'; all.onclick = () => { try { A().markAllSeen(rows.map(x => waiting.get(x.key)), localStorage); dispatchEvent(new Event('vp-attention-change')); } catch {} }; gh.append(all); }
         out.push(gh);
         const folderLists = new Map();
