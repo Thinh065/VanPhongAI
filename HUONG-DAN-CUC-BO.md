@@ -6,11 +6,10 @@ Mở: http://localhost:7788/projects.html
 ## Dùng hằng ngày
 
 1. Mở màn Chọn dự án. Bấm Duyệt folder trên máy để mở các folder, hoặc nhập đường dẫn folder dự án.
-2. Với TAGZIN, chọn C:\Code\New folder\tagzin rồi bấm Vào dự án. Thao tác này cho phép văn phòng đọc nhật ký AI thuộc folder đã chọn.
-3. Giao diện chuyển sang văn phòng của dự án đó. Công việc, hòm thư và mục cần duyệt nằm trong các trang liên kết như trước.
-4. Khi muốn đổi, bấm Đổi dự án trên thanh đầu trang. Chọn folder khác rồi bấm Vào dự án. Văn phòng tự rời dự án cũ trước khi vào dự án mới.
-5. Hoặc bấm Rời dự án để dừng theo dõi và quay về màn chọn, chưa vào dự án khác.
-6. Các dự án đã chọn xuất hiện ở Dự án gần đây để vào lại nhanh. Lịch sử vào/rời ghi thời điểm và khoảng thời gian bạn chọn dự án trong văn phòng.
+2. Giao diện chuyển sang văn phòng của dự án đó. Công việc, hòm thư và mục cần duyệt nằm trong các trang liên kết như trước.
+3. Khi muốn đổi, bấm Đổi dự án trên thanh đầu trang. Chọn folder khác rồi bấm Vào dự án. Văn phòng tự rời dự án cũ trước khi vào dự án mới.
+4. Hoặc bấm Rời dự án để dừng theo dõi và quay về màn chọn, chưa vào dự án khác.
+5. Các dự án đã chọn xuất hiện ở Dự án gần đây để vào lại nhanh. Lịch sử vào/rời ghi thời điểm và khoảng thời gian bạn chọn dự án trong văn phòng.
 
 Rời dự án không dừng hoặc đăng xuất các phiên AI. Lịch sử chọn dự án không phải bảng chấm công của AI.
 Nếu tắt rồi bật văn phòng, dự án được chọn lần cuối sẽ được mở lại; nếu đã bấm Rời dự án thì vẫn ở màn chọn.
@@ -61,7 +60,7 @@ Vẫn chỉ dùng mô-đun Node có sẵn và Three.js đã lưu cục bộ. Ch�
 Không sửa TAGZIN, AGENTS.md/CLAUDE.md hay cấu hình cá nhân/toàn cục. Không cài 9Router. Không commit/push.
 ## Kiểm chứng TAGZIN thật — 31/10/2026
 
-Đã kết nối chỉ đọc C:\Code\New folder\tagzin. Tại thời điểm kiểm tra có 9 phiên có nhật ký cập nhật trong 24 giờ gần nhất: 7 Codex và 2 Claude. Bảy phiên Codex và một Claude hiện nghỉ; một Claude hiện rảnh. Nhãn trạng thái dựa trên độ mới nhật ký, không xác nhận tiến trình AI đang mở hoặc đang thực thi.
+Đã kết nối chỉ đọc. Tại thời điểm kiểm tra có 9 phiên có nhật ký cập nhật trong 24 giờ gần nhất: 7 Codex và 2 Claude. Bảy phiên Codex và một Claude hiện nghỉ; một Claude hiện rảnh. Nhãn trạng thái dựa trên độ mới nhật ký, không xác nhận tiến trình AI đang mở hoặc đang thực thi.
 
 Đã sửa ba lỗi gây bỏ sót phiên: đường dẫn Windows mở rộng \\?\C:\..., nhật ký Claude có bản ghi điều khiển trước cwd, và định danh bị gộp do chỉ lấy 8 ký tự đầu. Hiện dùng mã đầy đủ làm khóa; mã rút gọn chỉ phục vụ hiển thị. Tiền tố tra cứu trùng nhiều phiên không được chọn người nhận tùy ý.
 
