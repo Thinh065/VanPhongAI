@@ -23,6 +23,6 @@ const oldPlan=(await api('/environment/plan',planInput)).data.plan;await api('/w
 await api('/workspace/activate',{path:a});current=(await api('/workspace/status')).data;assert.equal((await api('/environment/status')).data.result.id,run.data.result.id);assert.equal((await api('/environment/start',{...request,generation:current.generation,planId:oldPlan.id,requestId:'12345678-1234-4234-8234-123456789002',confirm:true})).status,409);
 assert.equal((await api('/environment/status')).data.backendVerification.status,'passed');assert.equal((await api('/environment/history?projectId='+first)).data.total,1);
 await api('/workspace/leave',{});const empty=await api('/environment/status');assert.equal(empty.status,200);assert.equal(empty.data.result,null);assert.equal(empty.data.backendVerification,null);assert.equal((await api('/environment/history?projectId='+first)).status,409);
-for(const page of ['/environment.html','/environment.js','/environment.css'])assert.equal((await api(page)).status,200);
+for(const page of ['/index.html','/ui-shell.js','/design-system.css'])assert.equal((await api(page)).status,200);
 console.log('PASS: HTTP plan/approval/idempotency; command/origin/project/generation guards; metadata-only result; old plans invalid after switch; project result isolation; no model task launched.');
 }finally{if(child){const ended=new Promise(r=>child.once('exit',r));child.kill();await ended;}}})().catch(e=>{console.error(e);console.error(output);process.exitCode=1;});

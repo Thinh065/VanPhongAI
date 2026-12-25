@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="vi" data-world="folvra">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hội đồng Đàn Ong Pixel &amp; Cổng HITL · Văn phòng AI</title>
+  <link rel="stylesheet" href="/design-system.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/ui-shell.js" defer></script>
+  <script src="/hoi-dong.js" defer></script>
+  <style>
+    .page-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 82px 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pro-prompt-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(470px, 520px);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .pro-intro {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 4px 2px;
+    }
+
+    .pro-intro h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 27px;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.028em;
+      color: var(--ink);
+    }
+
+    .pro-intro p {
+      margin: 8px 0 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      max-width: 56ch;
+    }
+
+    .pro-composer-card {
+      padding: 12px 14px 10px;
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pro-composer-input {
+      width: 100%;
+      min-height: 46px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      resize: none;
+      padding: 0;
+    }
+
+    .pro-composer-input:focus {
+      outline: none;
+    }
+
+    .pro-composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      flex-wrap: nowrap;
+    }
+
+    .pro-composer-mid {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .pro-composer-mid .ghost-trigger {
+      padding: 0 6px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      cursor: default;
+    }
+
+    .pro-send-sq {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 0;
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-ink);
+      cursor: pointer;
+      flex: none;
+      transition: transform 100ms ease-out, background 120ms ease;
+    }
+
+    .pro-send-sq:hover {
+      background: var(--btn-primary-hover);
+    }
+
+    .pro-send-sq:active {
+      transform: scale(0.95);
+    }
+
+    .pro-send-sq svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .pro-composer-help {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--ink-3);
+      padding: 0 2px;
+      margin-top: 6px;
+    }
+
+    .pro-composer-help > span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pro-composer-help > span:last-child {
+      flex: none;
+      white-space: nowrap;
+    }
+
+    .bee-stage-card {
+      padding: 13px 16px 14px;
+      border-radius: 14px;
+    }
+
+    .bee-stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .bee-stage-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .bee-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .bee-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .px-swatch {
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+      background: #e39a24;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+    }
+
+    .px-swatch.terra { background: #ad4324; }
+    .px-swatch.sage { background: #24825a; }
+
+    .bee-canvas-frame {
+      width: 100%;
+      height: 184px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    #bee-harness-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .council-empty-card {
+      position: relative;
+      z-index: 4;
+      padding: 24px;
+      margin-top: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      overflow: visible;
+    }
+
+    .council-empty-card[hidden],
+    .council-grid[hidden] {
+      display: none;
+    }
+
+    #council-empty-cat {
+      position: absolute;
+      right: 18px;
+      top: -76px;
+      width: 112px;
+      height: 84px;
+      z-index: 10;
+      pointer-events: auto;
+    }
+
+    .council-empty-copy h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .council-empty-copy p {
+      margin: 6px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-2);
+      max-width: 66ch;
+    }
+
+    .council-grid {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .proposal-bento {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .prop-cell {
+      background: var(--surface);
+      padding: 11px 15px;
+      cursor: pointer;
+      transition: background 130ms ease;
+    }
+
+    .prop-cell:hover,
+    .prop-cell.winner {
+      background: var(--surface-2);
+    }
+
+    .prop-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .prop-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .prop-score {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .prop-desc {
+      margin: 5px 0 8px;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--ink-2);
+    }
+
+    .prop-votes {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .approval-card {
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .app-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .app-sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .claude-diff-box {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+
+    .cd-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cd-undo {
+      font-weight: 500;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    .cd-file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cd-empty-note {
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    .diff-plus { color: var(--sage); font-weight: 600; }
+    .diff-minus { color: var(--terra); font-weight: 600; margin-left: 5px; }
+
+    .app-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .app-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 1024px) {
+      .pro-prompt-wrap,
+      .council-grid {
+        grid-template-columns: 1fr;
+      }
+      .bee-legend {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-pill" href="/phien.html" title="Quay về Khung Chat & Phiên">
+      <span class="brand-glyph">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 9.2L5.6 3.8l4.1 2.9a7.6 7.6 0 0 1 4.6 0l4.1-2.9.8 5.4a6.6 6.6 0 0 1-14.4 0Z"/><circle cx="9.4" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="10.2" r="1" fill="currentColor" stroke="none"/><path d="M12 15.8l-1.9 2.9L12 21l1.9-2.3-1.9-2.9Z" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span class="brand-title">← Về Khung Chat</span>
+      <span class="brand-tag">Hội đồng Local · HITL</span>
+    </a>
+
+    <div class="top-actions">
+      <div class="theme-toggle" role="group" aria-label="Chế độ màu">
+        <button type="button" class="world-btn active" data-set-world="folvra">Folvra Vellum</button>
+        <button type="button" class="world-btn" data-set-world="claude-dark">Studio Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="pro-prompt-wrap" aria-label="Giao việc cho Hội đồng Antigravity">
+      <div class="pro-intro">
+        <h1>Hội đồng Đàn Ong &amp; Phán quyết HITL.</h1>
+        <p>
+          Khi bạn giao một nhiệm vụ, các tài khoản OAuth cục bộ đã kết nối trong kho sẽ cùng phân tích trên nhánh worktree cô lập, chấm điểm chéo và trình phương án tốt nhất chờ bạn phê duyệt.
+        </p>
+      </div>
+
+      <div>
+        <div class="pro-composer-card rb-spotlight">
+          <textarea id="council-prompt-input" class="pro-composer-input" rows="2" placeholder="Nhập nhiệm vụ bạn muốn giao cho Hội đồng các tài khoản cùng làm..." aria-label="Mô tả nhiệm vụ cho hội đồng"></textarea>
+          <div class="pro-composer-bar">
+            <div class="rb-seg-group" role="radiogroup" aria-label="Chế độ thực thi">
+              <button type="button" class="rb-seg-btn" data-mode="ask" role="radio" aria-checked="false">Hỏi</button>
+              <button type="button" class="rb-seg-btn active" data-mode="council" role="radio" aria-checked="true">Hội đồng</button>
+              <button type="button" class="rb-seg-btn" data-mode="edit" role="radio" aria-checked="false">Sửa mã</button>
+            </div>
+            <div class="pro-composer-mid">
+              <span class="ghost-trigger">OAuth cục bộ</span>
+              <span class="ghost-trigger">HITL: Bạn duyệt</span>
+            </div>
+            <button id="council-dispatch-btn" type="button" class="pro-send-sq" aria-label="Phát lệnh cho Hội đồng">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="pro-composer-help">
+          <span id="council-slot-summary">Chưa gắn ngăn OAuth nào · Mở Kho Antigravity để thêm tài khoản</span>
+          <span><kbd class="kbd">Enter</kbd> phát lệnh · <kbd class="kbd">Shift</kbd> + <kbd class="kbd">Enter</kbd> xuống dòng</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="rb-card rb-spotlight rb-pixel-host bee-stage-card" aria-label="Biểu đồ đàn ong Pixel Harness">
+      <div class="bee-stage-head">
+        <div class="bee-stage-title">
+          <span id="bee-live-tag" class="tag neutral">CHỜ PHÁT LỆNH</span>
+          <span id="bee-stage-caption">Đường bay Đàn Ong Thợ → Tổ Mật Đồng Thuận → Tổ Chúa Chủ Duyệt</span>
+        </div>
+        <div class="bee-legend">
+          <span><i class="px-swatch"></i>Ong thợ chở gói Diff</span>
+          <span><i class="px-swatch sage"></i>Tổ đồng thuận</span>
+          <span><i class="px-swatch terra"></i>Cổng HITL chờ bạn chốt</span>
+        </div>
+      </div>
+      <div class="bee-canvas-frame">
+        <canvas id="bee-harness-canvas" aria-label="Sơ đồ đàn ong pixel chở phương án từ các tài khoản về tổ đồng thuận"></canvas>
+      </div>
+    </section>
+
+    <section id="council-empty-state" class="rb-card rb-spotlight council-empty-card" aria-label="Trạng thái chờ phát lệnh">
+      <canvas id="council-empty-cat" data-tie-cat="perched" aria-hidden="true"></canvas>
+      <div class="council-empty-copy">
+        <h2 id="council-empty-title">Chưa có nhiệm vụ nào được phát lệnh.</h2>
+        <p id="council-empty-desc">
+          Hệ thống không tự tạo dữ liệu mẫu. Hãy kết nối tài khoản OAuth thật trong Kho Antigravity rồi nhập nhiệm vụ vào ô phía trên để bắt đầu một lượt đồng thuận mới.
+        </p>
+      </div>
+      <a id="council-empty-cta" class="btn-primary" href="/taikhoan.html">Mở Kho Antigravity →</a>
+    </section>
+
+    <section id="council-active-grid" class="council-grid" hidden aria-label="So sánh phương án và phê duyệt">
+      <div id="proposal-list" class="proposal-bento"></div>
+
+      <div class="rb-card rb-spotlight approval-card">
+        <div class="app-head">
+          <div>
+            <h2 id="hitl-heading">Cổng Phán quyết Chủ văn phòng</h2>
+            <div id="hitl-subheading" class="app-sub">Nhánh chính hoàn toàn nguyên vẹn cho tới khi bạn bấm Duyệt &amp; Gộp.</div>
+          </div>
+          <span id="hitl-status-tag" class="tag sage">Chờ bạn duyệt</span>
+        </div>
+
+        <div class="claude-diff-box">
+          <div class="cd-head">
+            <span id="diff-file-count">Phạm vi tệp dự án</span>
+            <span id="diff-branch-tag" class="cd-undo mono">worktree cô lập</span>
+          </div>
+          <div id="diff-files-body"></div>
+        </div>
+
+        <div class="app-footer">
+          <div class="app-btns">
+            <button id="btn-approve-hitl" type="button" class="btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Duyệt &amp; Gộp vào main</span>
+            </button>
+            <button id="btn-switch-prop" type="button" class="btn-secondary">
+              <span>Đổi sang Phương án B</span>
+            </button>
+            <button id="btn-rerun-council" type="button" class="btn-subtle">Chạy lại phản biện</button>
+            <a id="btn-open-chat" class="btn-subtle" href="/phien.html">Mở phiên Chat →</a>
+          </div>
+          <span id="diff-totals" class="mono" style="font-size:12px;color:var(--ink-3);">Tổng cộng: +0 -0 dòng</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

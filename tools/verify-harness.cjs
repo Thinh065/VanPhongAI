@@ -105,4 +105,5 @@ const task = (id, account, owns, prompt, extra = {}) => ({ id, account, model: '
   h.cleanup(s.id); assert.equal(git(['rev-parse', 'main']), head1);
   assert.ok(workerPrompt({ goal: 'G' }, { id: 't', owns: ['a.js'], prompt: 'P' }, 'NOTE').includes('NOTE') && workerPrompt({ goal: 'G' }, { id: 't', owns: ['a.js'], prompt: 'P' }).includes('- a.js'));
   console.log('PASS: plan validation (overlap/cycle/account/paths); workspace-write + elevated sandbox, no network, no bypass; isolated worktrees per task; parallel lanes + dependency waves; out-of-scope and failing work held back; dependent task blocked; rework with notes in same worktree; forbidden tool and timeout stop worker; base branch untouched until accept; project tests pass after accept. Fake Codex only (' + Math.round((Date.now() - t0) / 1000) + 's).');
+  try { fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }); } catch {}
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -112,7 +112,7 @@ async function http() {
   const post = (route, body, headers = {}) => fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) });
   try {
     let ready = false; for (let i = 0; i < 60; i++) { try { if ((await get('/workspace/status')).ok) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 100)); } assert.ok(ready, out);
-    for (const route of ['/attention.html', '/harness.html', '/attention.js', '/harness.js', '/session-attention.js', '/operations.css']) assert.equal((await get(route)).status, 200, route);
+    for (const route of ['/index.html', '/hoi-dong.html', '/taikhoan.html', '/phien-moi.html', '/phien.html', '/session-attention.js', '/design-system.css', '/ui-shell.js']) assert.equal((await get(route)).status, 200, route);
     let machine = { sessions: [] }; for (let i = 0; i < 50 && !machine.sessions.length; i++) { const r = await get('/attention/state'); assert.equal(r.status, 200, 'machine state needs no selected project'); machine = await r.json(); if (!machine.sessions.length) await new Promise(r => setTimeout(r, 200)); }
     assert.ok(Array.isArray(machine.sessionAsks)); const other = machine.sessions.find(x => x.sessionId === id2);
     assert.ok(other, 'session of another folder is listed'); assert.equal(other.project, 'du-an-khac'); assert.equal(other.folder, elsewhere, 'folder of the session'); assert.equal(other.account, 'codex'); assert.ok(machine.sessions.every(x => !('cwd' in x)));
@@ -148,6 +148,6 @@ async function http() {
     assert.equal(main.auto, true, 'Claude SDK metadata is automatic');
     for (const [sid, expected] of claudeCases) assert.equal(machine.sessions.find(s => s.sessionId === sid)?.auto, expected, 'Claude metadata ' + sid);
     console.log('PASS HTTP: machine-wide attention without a project (accounts per Codex home, folder, Claude sub-sessions), new pages, JSON/Origin boundaries, selected project/generation/session membership, no native launch, per-session state.');
-  } finally { if (child.exitCode === null) child.kill(); }
+  } finally { if (child.exitCode === null) child.kill(); await new Promise(r => setTimeout(r, 200)); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
 }
 (async () => { await unit(); await http(); console.log('PASS operations (no real model or native app launched).'); })().catch(e => { console.error(e); process.exitCode = 1; });

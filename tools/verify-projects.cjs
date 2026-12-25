@@ -22,7 +22,7 @@ const oversizedClaude=path.join(ca,'oversized-prefix.jsonl');fs.writeFileSync(ov
 assert.equal(claudeProjectMatches(oversizedClaude,[a],ca),false);
 const scoped=codexEntries({codexDir:codex},[a]);assert.equal(scoped.notes.length,0);assert.equal(scoped.entries.length,4);assert.ok(!scoped.entries.some(e=>/[bce]{4}/.test(e.id)));
 const cfg=path.join(fixture,'config.json');fs.writeFileSync(cfg,JSON.stringify({port:7799,host:'127.0.0.1',projects:[a],claudeDir:claude,codexDir:codex,dataDir:path.join(fixture,'demo-data'),rulesFile:path.join(fixture,'no-rules.md'),ownerName:'Test owner'}));fs.mkdirSync(path.join(fixture,'demo-data'),{recursive:true});
-const env={...process.env,USERPROFILE:home,VP_CONFIG_FILE:cfg,PORT:'7799'};const probe=spawnSync(process.execPath,['-e','process.stdout.write(require("os").homedir())'],{env,encoding:'utf8'});assert.equal(probe.stdout,home,'Fixture must isolate home');
+const env={...process.env,USERPROFILE:home,VP_CONFIG_FILE:cfg,PORT:'7799',VP_LIVE_QUOTA:'0'};const probe=spawnSync(process.execPath,['-e','process.stdout.write(require("os").homedir())'],{env,encoding:'utf8'});assert.equal(probe.stdout,home,'Fixture must isolate home');
 let gateway,output='';function launch(){gateway=fork(path.join(ROOT,'server.js'),[],{env,execArgv:[],windowsHide:true,stdio:['ignore','pipe','pipe','ipc']});gateway.stdout.on('data',c=>output+=c);gateway.stderr.on('data',c=>output+=c);}
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(route,body,extra={}){const r=await fetch('http://127.0.0.1:7799'+route,{...extra,method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...extra.headers},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};}
@@ -44,5 +44,5 @@ async function stop(){if(!gateway)return;const child=gateway;gateway=null;await 
  await api('/workspace/activate',{path:a});await stop();launch();await ready();assert.equal((await api('/workspace/status')).data.active.path,a);assert.ok((await api('/chat/status')).data.outbox.some(x=>x.text==='PROJECT A ONLY'));
  assert.equal((await api('/workspace/leave',{})).status,200);assert.equal((await api('/workspace/status')).data.active,null);assert.equal((await api('/state')).status,409);const history=(await api('/workspace/status')).data.history;assert.ok(history.some(x=>x.action==='enter'));assert.ok(history.some(x=>x.action==='leave'&&x.durationMs>=0));
  console.log('PASS: selected-project SQL boundaries, prefix/outside/header rejection, A/B worker switching, mailbox isolation and persistence, stale stream closed, concurrent switch blocked, restart and leave history.');
- }finally{await stop();}
+ }finally{await stop();await delay(150);try{fs.rmSync(fixture,{recursive:true,force:true});}catch{}}
 })().catch(e=>{console.error(e);console.error(output);process.exitCode=1;});

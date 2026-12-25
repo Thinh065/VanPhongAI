@@ -39,8 +39,8 @@
       const id = 'reply:' + a.sessionId + ':' + at;
       if (!seen[id]) out.push({ id, kind: 'reply', title: a.name, text: a.lastText || 'Mở phiên để xem kết quả và giao bước tiếp.', since: at, exact: completed, session: a, label: completed ? 'Đã kết thúc lượt' : 'Có phản hồi mới' });
     }
-    for (const a of state?.agents || []) if (a.harness && !a.archived && a.flag === 'blocked') out.push({ id: 'harness:' + a.key, kind: 'harness', title: a.name, text: a.lastText, since: a.lastActive, exact: true, href: '/harness.html', label: 'Harness cần xem' });
-    for (const t of runner?.tasks || []) if (t.proposal?.review?.decision === 'pending') out.push({ id: 'proposal:' + t.id, kind: 'proposal', title: 'Đề xuất sửa mã', text: (t.proposal.files || []).map(f => f.path || f.file || f.name).filter(Boolean).join(', '), since: Date.parse(t.createdAt) || now, exact: true, href: '/agent.html#cho-duyet', label: 'Đề xuất chờ duyệt' });
+    for (const a of state?.agents || []) if (a.harness && !a.archived && a.flag === 'blocked') out.push({ id: 'harness:' + a.key, kind: 'harness', title: a.name, text: a.lastText, since: a.lastActive, exact: true, href: '/hoi-dong.html', label: 'Harness cần xem' });
+    for (const t of runner?.tasks || []) if (t.proposal?.review?.decision === 'pending') out.push({ id: 'proposal:' + t.id, kind: 'proposal', title: 'Đề xuất sửa mã', text: (t.proposal.files || []).map(f => f.path || f.file || f.name).filter(Boolean).join(', '), since: Date.parse(t.createdAt) || now, exact: true, href: '/hoi-dong.html', label: 'Đề xuất chờ duyệt' });
     const priority = i => i.kind === 'permission' ? 0 : i.kind === 'input' ? 1 : i.kind === 'reply' ? 3 : 2;
     return out.sort((a, b) => priority(a) - priority(b) || (a.since || now) - (b.since || now));
   }

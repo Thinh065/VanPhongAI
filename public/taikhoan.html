@@ -1,74 +1,570 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tài khoản AI · Văn phòng AI</title><link rel="stylesheet" href="/glass.css"><link rel="stylesheet" href="/projects.css"><script src="/workspace-ui.js" defer></script><script src="/taikhoan.js" defer></script>
-<style>
-.tk-sub{margin:0}
-.tk-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
-.tk-bar p{margin:0;font-size:var(--fs-meta)}
-#status.error{color:var(--bad)}
-.tk-total,.tk-card,.tk-about{background:var(--surface-1);border-radius:8px}
-.tk-total{padding:16px 20px;margin-bottom:16px}
-.tk-total h2{margin-bottom:4px}
-.tk-total>p{font-size:13px;margin:0 0 12px}
-.tk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
-.tk-card{padding:16px 20px;min-width:0}
-.tk-card.overlap{opacity:.8;border-style:dashed;border-color:var(--edge)}
-.tk-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
-.tk-head h3{font-size:var(--fs-section);font-weight:600;margin:0;overflow-wrap:anywhere;min-width:0}
-.tk-head:has(.tk-chips){flex-direction:column;gap:8px}.tk-chips{display:flex;flex-wrap:wrap;gap:6px}
-.tk-kind{flex-shrink:0;font-size:var(--fs-meta);color:var(--muted);background:var(--surface-2);border-radius:6px;padding:1px 8px;white-space:nowrap}
-.tk-note{font-size:var(--fs-meta);color:var(--muted);margin:0 0 8px}
-.tk-note.warn{color:var(--warn)}
-.tk-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-variant-numeric:tabular-nums;margin:4px 0 8px}
-.tk-table th,.tk-table td{padding:6px 0 6px 12px;border-bottom:1px solid var(--edge-soft);text-align:right;font-weight:400;white-space:nowrap}
-.tk-table th:first-child,.tk-table td:first-child{text-align:left;color:var(--muted);white-space:normal;padding:6px 8px 6px 0;font-family:var(--font)}
-.tk-table thead th{font-family:var(--font);font-size:var(--fs-meta);color:var(--muted);padding-top:0}
-.tk-table td{font-size:13px}
-.tk-table td[title]{cursor:help}
-#total-body .tk-table{max-width:620px}
-/* Máy hẹp: bảng số tự cuộn ngang bên trong thẻ, không đẩy cả trang tràn ra ngoài. */
-@media (max-width:600px){.tk-table{display:block;max-width:100%;overflow-x:auto}.tk-table th,.tk-table td{padding-left:8px}}
-.tk-facts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:var(--fs-meta);color:var(--muted);margin:4px 0 8px}
-.tk-facts strong{color:var(--text);font:600 var(--fs-meta) var(--mono);font-variant-numeric:tabular-nums}
-.tk-facts .warn strong{color:var(--bad)}
-.tk-quota{margin:10px 0}
-.tk-quota-line{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-meta);margin-bottom:4px}
-.tk-quota-line span:last-child{font:600 var(--fs-meta) var(--mono);font-variant-numeric:tabular-nums}
-.tk-meter{height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
-.tk-meter>i{display:block;height:100%;background:var(--accent-hue);border-radius:3px}
-.tk-meter>i.hi{background:var(--warn)}.tk-meter>i.max{background:var(--bad)}.tk-meter>i.old{background:var(--faint)}
-.tk-quota small{display:block;margin-top:4px;color:var(--muted);font-size:var(--fs-meta)}
-.tk-card details{margin-top:8px;border-top:1px solid var(--edge-soft);padding-top:8px}
-.tk-card summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:var(--fs-meta);color:var(--muted)}
-.tk-card summary:hover,.tk-about summary:hover{color:var(--text)}
-.tk-src{padding:8px 0;border-bottom:1px solid var(--edge-soft)}
-.tk-src:last-child{border-bottom:0}
-.tk-src strong{display:block;font-weight:600;font-size:var(--fs-meta);margin-bottom:2px}
-.tk-src p{margin:0;font:var(--fs-meta) var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);overflow-wrap:anywhere}
-.tk-about{margin-top:20px;padding:12px 20px}
-.tk-about summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
-.tk-about ul{margin:0 0 8px;padding-left:20px;color:var(--muted);font-size:13px}
-.tk-about li{margin-bottom:6px}
-.tk-live{color:var(--accent-hue)}
-main h1{font-size:var(--fs-title);font-weight:600}
-main .tk-total>p,main .tk-about ul,main .tk-facts,main .tk-note,main .tk-table,main .tk-card,main .tk-about,main .tk-bar,main .tk-head,main .tk-card summary{font-size:var(--fs-meta)}
-main .tk-head h3{font-size:var(--fs-section)}
-main .tk-table th:first-child,main .tk-table td:first-child{font-size:var(--fs-meta)}
-main .tk-table th,main .tk-table td,main .tk-table td:first-child{font-variant-numeric:tabular-nums}
-main .tk-kind{border:0;padding-left:0;background:transparent}
-main .tk-about li,main .tk-quota small,main .tk-src p{font-size:var(--fs-meta)}
-@media(max-width:760px){.tk-total,.tk-card,.tk-about{padding-left:16px;padding-right:16px}.tk-head{flex-wrap:wrap}}
-</style></head><body>
-<main><div class="title"><div><h1>Tài khoản AI</h1><p class="tk-sub">Lượng token của từng tài khoản AI trên máy này, gom về một chỗ.</p></div></div>
-<div class="tk-bar"><button type="button" id="refresh">Làm mới</button><p id="status" role="status" aria-live="polite">Đang tải số liệu…</p></div>
-<section class="tk-total" id="total" aria-labelledby="total-heading" hidden><h2 id="total-heading">Tổng cộng</h2><p id="total-note"></p><div id="total-body"></div></section>
-<div id="accounts" class="tk-grid" aria-label="Các tài khoản AI"></div>
-<div id="notes" class="tk-about" hidden><strong>Lưu ý riêng cho máy này</strong><ul id="notes-list"></ul></div>
-<details class="tk-about"><summary>Số liệu lấy từ đâu và còn thiếu gì</summary><ul>
-<li><strong>Codex CLI</strong>: đọc nhật ký phiên tương tác của từng thư mục Codex (mặc định ~/.codex và các thư mục khai báo trong hồ sơ model) trong 8 ngày gần nhất. Chỉ đếm số token và hạn mức; không đọc nội dung hội thoại hay thông tin đăng nhập. Cột "Tổng" của Codex chỉ gồm 8 ngày này.</li>
-<li><strong>Văn phòng giao việc và Harness</strong>: lượt do văn phòng gửi đi bằng <code>codex exec</code> không nằm trong nhật ký phiên, nên được cộng riêng từ sổ lượt đã lưu rồi gộp vào đúng thư mục Codex đã dùng. Lượt cũ chưa ghi hồ sơ tính cho thư mục mặc định.</li>
-<li><strong>9Router</strong>: đọc cơ sở dữ liệu cục bộ của 9Router ở chế độ chỉ đọc, chỉ các cột đếm token và trạng thái, không đọc khóa hay token đăng nhập. Cột "Tổng" là toàn bộ lịch sử 9Router.</li>
-<li>Lượt chạy qua 9Router chỉ 9Router đếm được theo tài khoản; phía văn phòng chỉ thấy tổng nên hiện ở mục "lượt của văn phòng" để đối chiếu và không cộng vào tổng.</li>
-<li>Hạn mức (%) lấy từ sự kiện mới nhất trong nhật ký phiên Codex, nên chỉ cập nhật khi tài khoản đó vừa chạy phiên tương tác. Số cũ được ghi rõ giờ ghi nhận.</li>
-<li>"Đọc lại từ bộ nhớ đệm" là phần ngữ cảnh đã gửi trước đó và được nhà cung cấp tính rẻ hơn; "Vào" là phần mới. Cùng một tài khoản ChatGPT đăng nhập ở cả Codex CLI lẫn 9Router sẽ hiện hai thẻ riêng vì máy không nhận ra chúng là một.</li>
-<li>Số lỗi và số lần bị giới hạn (429) với Codex chỉ lấy từ lượt văn phòng giao việc và Harness; nhật ký phiên tương tác không ghi lỗi. Ngày tính theo giờ máy.</li>
-</ul></details>
-</main></body></html>
+<!doctype html>
+<html lang="vi" data-world="folvra">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kho Tài khoản Antigravity Cục bộ · Văn phòng AI</title>
+  <link rel="stylesheet" href="/design-system.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/ui-shell.js" defer></script>
+  <script src="/taikhoan.js" defer></script>
+  <style>
+    .vault-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 76px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .vault-header-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 2px 2px 4px;
+    }
+
+    .vault-header-bar h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 27px;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.028em;
+      color: var(--ink);
+    }
+
+    .vault-header-bar p {
+      margin: 6px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-2);
+      max-width: 64ch;
+    }
+
+    .vault-header-ctas {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: none;
+    }
+
+    .add-slot-drawer {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .add-slot-drawer[hidden] {
+      display: none;
+    }
+
+    .add-slot-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .add-slot-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pro-field {
+      width: 100%;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+    }
+
+    .analytics-row {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .bento-2x2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .burndown-card {
+      padding: 15px 18px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bd-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .bd-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .bd-sub {
+      font-size: 12px;
+      color: var(--ink-3);
+      margin-top: 2px;
+    }
+
+    .bd-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .bd-leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bd-chart-svg {
+      width: 100%;
+      height: 112px;
+      display: block;
+    }
+
+    .pool-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pool-bar {
+      display: flex;
+      gap: 3px;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-3);
+    }
+
+    .pool-seg {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .pool-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-3);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .vault-empty-card {
+      grid-column: 1 / -1;
+      position: relative;
+      padding: 26px 24px;
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .vault-empty-cat {
+      position: absolute;
+      right: 18px;
+      top: -76px;
+      width: 112px;
+      height: 84px;
+      pointer-events: auto;
+    }
+
+    .vault-empty-copy h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .vault-empty-copy p {
+      margin: 6px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-2);
+      max-width: 66ch;
+    }
+
+    .vault-empty-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .acc-card {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .acc-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .acc-id-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .acc-medallion {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--terra);
+      flex: none;
+    }
+
+    .acc-meta {
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .acc-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .acc-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .acc-email {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .acc-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .acc-pickers {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .acc-pickers.acc-pickers-3 {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+
+    .acc-select {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .acc-quotas {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .q-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .q-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .q-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .q-stats {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+
+    .q-used {
+      color: var(--ink-3);
+      font-size: 11.5px;
+    }
+
+    .q-pct {
+      font-weight: 700;
+      color: var(--sage);
+      margin: 0 2px;
+    }
+
+    .q-pct.amber { color: var(--amber); }
+    .q-pct.terra { color: var(--terra); }
+
+    .q-reset {
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+
+    .token-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .tok-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tok-lbl {
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+
+    .tok-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 1024px) {
+      .vault-header-bar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .analytics-row,
+      .accounts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-pill" href="/phien.html" title="Quay về Khung Chat & Phiên">
+      <span class="brand-glyph">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 9.2L5.6 3.8l4.1 2.9a7.6 7.6 0 0 1 4.6 0l4.1-2.9.8 5.4a6.6 6.6 0 0 1-14.4 0Z"/><circle cx="9.4" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="10.2" r="1" fill="currentColor" stroke="none"/><path d="M12 15.8l-1.9 2.9L12 21l1.9-2.3-1.9-2.9Z" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span class="brand-title">← Về Khung Chat</span>
+      <span class="brand-tag">OAuth Cục Bộ · Token Thật</span>
+    </a>
+
+    <div class="top-actions">
+      <div class="theme-toggle" role="group" aria-label="Chế độ màu">
+        <button type="button" class="world-btn active" data-set-world="folvra">Folvra Vellum</button>
+        <button type="button" class="world-btn" data-set-world="claude-dark">Studio Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="vault-shell">
+    <section class="vault-header-bar">
+      <div>
+        <h1>Kho Tài khoản Antigravity Cục bộ.</h1>
+        <p id="vault-status-note">
+          Tự động gộp các thư mục CLI trùng cùng một tài khoản, hiển thị đúng gói thuê bao (Business/Pro) và lượng token thực tế đọc từ nhật ký phiên trên máy.
+        </p>
+      </div>
+      <div class="vault-header-ctas">
+        <button id="btn-discover-cli" type="button" class="btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Quét CLI trên máy</span>
+        </button>
+        <button id="btn-refresh-vault" type="button" class="btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Làm mới số liệu</span>
+        </button>
+        <button id="btn-toggle-add-slot" type="button" class="btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Thêm ngăn OAuth mới</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="add-slot-drawer" class="rb-card add-slot-drawer" hidden aria-label="Thêm ngăn tài khoản Antigravity mới">
+      <div class="add-slot-fields">
+        <input id="new-slot-name" class="pro-field" type="text" placeholder="Tên ngăn (vd: Antigravity · Tài khoản 2)">
+        <input id="new-slot-email" class="pro-field" type="text" placeholder="Email ghi chú (tự che an toàn, không bắt buộc)">
+        <select id="new-slot-model" class="pro-field" aria-label="Chọn Model mặc định"></select>
+        <select id="new-slot-role" class="pro-field" aria-label="Chọn Vai trò Hội đồng"></select>
+      </div>
+      <div class="add-slot-actions">
+        <button id="btn-cancel-slot" type="button" class="btn-subtle">Đóng</button>
+        <button id="btn-create-slot" type="button" class="btn-primary">Tạo ngăn cô lập</button>
+      </div>
+    </section>
+
+    <section class="analytics-row" aria-label="Tổng quan token thực tế trên máy">
+      <div class="rb-bento-grid bento-2x2">
+        <div class="rb-bento-cell">
+          <svg class="rb-bento-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+          <div id="bento-slot-ratio" class="rb-bento-metric">00 / 00</div>
+          <div class="rb-bento-label">Tài khoản đang hoạt động</div>
+          <div class="rb-bento-desc">Đã gộp các thư mục CLI trùng cùng một tài khoản.</div>
+        </div>
+        <div class="rb-bento-cell">
+          <svg class="rb-bento-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+          <div id="bento-tokens-7d" class="rb-bento-metric">0</div>
+          <div id="bento-reqs-7d" class="rb-bento-label">Token thực tế 7 ngày qua</div>
+          <div class="rb-bento-desc">Tổng hợp từ nhật ký phiên Claude Code, Codex &amp; Antigravity.</div>
+        </div>
+        <div class="rb-bento-cell">
+          <svg class="rb-bento-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+          <div id="bento-tokens-today" class="rb-bento-metric">0</div>
+          <div id="bento-reqs-today" class="rb-bento-label">Lượng dùng hôm nay</div>
+          <div class="rb-bento-desc">Đếm trực tiếp theo ngày giờ hệ thống trên máy này.</div>
+        </div>
+        <div class="rb-bento-cell">
+          <svg class="rb-bento-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+          <div id="bento-cache-pct" class="rb-bento-metric">0%</div>
+          <div class="rb-bento-label">Tỉ lệ tái sử dụng Cache (7 ngày)</div>
+          <div class="rb-bento-desc">Phần trăm token ngữ cảnh đọc lại từ bộ nhớ đệm.</div>
+        </div>
+      </div>
+
+      <div class="rb-card rb-spotlight burndown-card">
+        <div class="bd-top">
+          <div>
+            <div class="bd-title">Biểu đồ Token thực tế 7 ngày gần nhất</div>
+            <div class="bd-sub">Số liệu thật đọc trực tiếp từ nhật ký phiên trên máy</div>
+          </div>
+          <div class="bd-legend">
+            <span class="bd-leg-item">
+              <svg width="16" height="4" viewBox="0 0 16 4"><line x1="0" y1="2" x2="16" y2="2" stroke="var(--terra-fill)" stroke-width="2.2"/></svg>
+              <span>Token mỗi ngày</span>
+            </span>
+          </div>
+        </div>
+
+        <svg class="bd-chart-svg" viewBox="0 0 600 130" aria-label="Biểu đồ token 7 ngày">
+          <defs>
+            <linearGradient id="terraArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--terra-fill)" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="var(--terra-fill)" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <line x1="48" y1="16" x2="588" y2="16" stroke="var(--ink-3)" stroke-opacity="0.28" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+          <line x1="48" y1="46" x2="588" y2="46" stroke="var(--border)" vector-effect="non-scaling-stroke"/>
+          <line x1="48" y1="76" x2="588" y2="76" stroke="var(--border)" vector-effect="non-scaling-stroke"/>
+          <line x1="48" y1="106" x2="588" y2="106" stroke="var(--border)" vector-effect="non-scaling-stroke"/>
+
+          <text id="bd-y-top" x="4" y="20" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">0</text>
+          <text id="bd-y-mid" x="4" y="50" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">0</text>
+          <text id="bd-y-low" x="4" y="80" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">0</text>
+          <text x="4" y="110" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">0</text>
+
+          <path id="bd-area-path" d="M 52 106 L 580 106 L 580 106 L 52 106 Z" fill="url(#terraArea)"/>
+          <path id="bd-line-path" d="M 52 106 L 580 106" fill="none" stroke="var(--terra-fill)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+          <circle id="bd-dot" cx="580" cy="106" r="3.5" fill="var(--terra-fill)"/>
+
+          <text id="bd-x-0" x="52" y="124" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">N-6</text>
+          <text id="bd-x-1" x="140" y="124" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">N-5</text>
+          <text id="bd-x-2" x="228" y="124" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">N-4</text>
+          <text id="bd-x-3" x="316" y="124" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">N-3</text>
+          <text id="bd-x-4" x="404" y="124" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">N-2</text>
+          <text id="bd-x-5" x="492" y="124" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="11">Hôm qua</text>
+          <text id="bd-x-6" x="548" y="124" fill="var(--ink)" font-weight="600" font-family="var(--font-mono)" font-size="11">Hôm nay</text>
+        </svg>
+
+        <div class="pool-strip">
+          <div id="pool-segments" class="pool-bar" aria-hidden="true"></div>
+          <div class="pool-meta">
+            <span id="pool-caption">Chưa có tài khoản nào trong kho</span>
+            <span class="mono">OAuth Local</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="accounts-grid" class="accounts-grid" aria-label="Danh sách tài khoản đã kết nối"></section>
+  </main>
+</body>
+</html>

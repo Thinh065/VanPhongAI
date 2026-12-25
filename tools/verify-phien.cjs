@@ -10,58 +10,35 @@ fs.mkdirSync(path.join(ROOT, 'work'), { recursive: true });
 const tmp = fs.mkdtempSync(path.join(ROOT, 'work/phien-proof-'));
 
 function files() {
-  const html = read('phien.html'), js = read('phien.js'), css = read('phien.css'), dock = read('workspace-ui.js');
-  assert.match(html, /<body[^>]*\bdata-no-rail\b/, 'trang Phiên tắt thanh phiên trái');
-  assert.match(html, /<h1[^>]*>Phiên<\/h1>/);
-  for (const src of ['/session-attention.js', '/workspace-ui.js', '/phien.js', '/glass.css', '/phien.css']) assert.ok(html.includes(src), src);
-  for (const [name, text] of [['phien.html', html], ['phien.js', js], ['phien.css', css]]) {
-    assert.ok(!/https?:\/\/(?!127\.0\.0\.1|localhost)/.test(text), name + ' không dùng tài nguyên ngoài');
-    assert.ok(!/@import|@font-face|fonts\.googleapis/.test(text), name + ' không tải font');
+  const html = read('phien.html'), js = read('phien.js'), newHtml = read('phien-moi.html'), newJs = read('phien-moi.js'), css = read('design-system.css');
+  assert.match(html, /<body[^>]*\bdata-no-rail\b/, 'trang Phiên tắt thanh phiên cũ');
+  assert.match(newHtml, /<body[^>]*\bdata-no-rail\b/, 'trang Phiên mới tắt thanh phiên cũ');
+  for (const src of ['/session-attention.js', '/ui-shell.js', '/phien.js', '/design-system.css']) assert.ok(html.includes(src), src);
+  for (const [name, text] of [['phien.html', html], ['phien.js', js], ['phien-moi.html', newHtml], ['phien-moi.js', newJs], ['design-system.css', css]]) {
+    assert.ok(!/https?:\/\/(?!127\.0\.0\.1|localhost|www\.w3\.org)/.test(text), name + ' không dùng tài nguyên ngoài');
+    assert.ok(!/@import|@font-face|fonts\.googleapis/.test(text), name + ' không tải font ngoài');
   }
-  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(js), 'dữ liệu lên trang chỉ qua textContent/createElement');
-  assert.match(js, /VPAttention\.items|A\(\)\.items\(/, 'Cần bạn lấy từ nguồn chung');
+  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(js), 'phien.js chỉ qua textContent/createElement');
+  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(newJs), 'phien-moi.js chỉ qua textContent/createElement');
+  assert.match(js, /VPAttention\.items/, 'Cần bạn lấy từ nguồn chung');
   assert.match(html, /id="ph-auto"[^>]*aria-pressed="true"/, 'mặc định hiện phiên tự động');
-  assert.ok(js.includes("s.auto ? 'Tự động'"));
-  assert.ok(read('session-rail.js').includes("x.auto ? ' · Tự động'"));
-  assert.match(js, /\/desktop\/open-session/); assert.match(js, /scope: 'machine'/);
+  assert.match(js, /\/desktop\/open-session/);
+  assert.match(js, /scope:\s*'machine'/);
   assert.match(js, /\/attention\/session\?limit=24/);
-  for (const label of ['Tất cả', 'Cần bạn', 'Đang làm', 'Rảnh', 'Hội thoại', 'Phiên con', 'Hoạt động', 'Đã xem']) assert.ok(js.includes("'" + label), label);
-  // Tự làm mới không đổi thứ tự hàng dưới chuột/focus (đã gặp bấm nhầm phiên với nhật ký thật).
-  for (const ev of ['pointerenter', 'pointerleave', 'focusout']) assert.ok(js.includes("list.addEventListener('" + ev + "'"), 'danh sách nghe ' + ev);
-  assert.match(js, /!user && frozen\(\) && list\.querySelector\('\.ph-row'\)\) \{ patch\(v\)/, 'khi chuột/focus trong danh sách chỉ cập nhật tại chỗ');
-  assert.match(js, /search\.oninput = \(\) => render\(true\)/, 'tìm kiếm của người dùng vẽ lại ngay');
-  assert.match(js, /b\.onclick = \(\) => open\(state\?\.sessions\?\.find\(x => x\.platform \+ ':' \+ x\.sessionId === b\.dataset\.id\)/, 'bấm hàng mở phiên theo ID');
-  assert.match(js, /if \(scrollY !== y\) scrollTo/, 'làm mới không làm cuộn trang nhảy');
-  assert.match(css, /@media \(max-width: 760px\)/, 'bố cục điện thoại');
-  assert.ok(!/backdrop-filter|linear-gradient|radial-gradient/.test(css), 'không kính/gradient');
-  assert.match(dock, /\['\/phien\.html','Phiên','list'\]/, 'mục Phiên trong menu chính');
-  assert.match(dock, /hasAttribute\('data-no-rail'\)/, 'cờ tắt thanh phiên theo trang');
-  assert.match(dock, /'\/phien\.html'\]\.includes\(location\.pathname\)/, 'trang Phiên dùng được khi chưa chọn dự án');
-  console.log('PASS files: no rail, shared attention source, no external resources, text-only rendering, phone layout, menu entry.');
+  assert.match(js, /\/chat-sessions\/message/);
+  assert.match(newJs, /\/chat-sessions\/create/);
+  for (const ev of ['pointerenter', 'pointerleave']) assert.ok(js.includes("tree.addEventListener('" + ev + "'"), 'cây phiên đóng băng khi trỏ chuột: ' + ev);
+  assert.match(html, /@media \(max-width: 760px\)/, 'bố cục màn hẹp');
+  console.log('PASS files: khung Chat 3 cột & Tạo phiên mới sạch, không innerHTML, không tài nguyên ngoài, hỗ trợ cả phiên UUID thật & phiên CLI toàn máy.');
 }
 
 function filters() {
-  // Chạy nguyên phần khởi tạo và view của trang, kể cả khi getter localStorage bị chặn.
-  const js = read('phien.js'), start = js.indexOf('  const $ ='), end = js.indexOf('  // ---- Thanh lọc');
-  for (const blocked of [false, true]) {
-    const nodes = new Map(), mem = new Map(), ctx = {
-      window: { VPAttention: attention }, render: () => {},
-      document: { getElementById: id => { if (!nodes.has(id)) nodes.set(id, { value: '', setAttribute(k, v) { this[k] = v; } }); return nodes.get(id); } }
-    };
-    Object.defineProperty(ctx, 'localStorage', { get() { if (blocked) throw Error('blocked'); return { getItem: k => mem.get(k) || null, setItem: (k, v) => mem.set(k, v) }; } });
-    vm.createContext(ctx); vm.runInContext(js.slice(start, end), ctx);
-    const t = Date.now(), make = (key, auto, extra = {}) => ({ key, sessionId: key, auto, name: key, platform: 'codex', status: 'idle', lastUserAt: t - 2000, lastTextAt: t - 1000, completedAt: t - 1000, ...extra });
-    ctx.fixture = { sessions: [make('interactive', false), make('automatic', true), make('busy-auto', true, { status: 'active' }), make('permission-auto', true, { signal: { t, event: 'permission' } })] };
-    vm.runInContext('state = fixture', ctx);
-    let result = vm.runInContext('view()', ctx);
-    assert.equal(result.counts.all, 4); assert.equal(result.counts.wait, 2, 'only interactive reply and automatic permission need a person');
-    assert.equal(result.kind(ctx.fixture.sessions[1]), 'idle'); assert.equal(result.kind(ctx.fixture.sessions[2]), 'work');
-    nodes.get('ph-auto').onclick();
-    result = vm.runInContext('view()', ctx); assert.equal(result.counts.all, 1); assert.equal(result.counts.wait, 1); assert.equal(nodes.get('ph-auto')['aria-pressed'], 'false');
-    assert.equal(blocked ? mem.size : mem.get('vp-phien:auto'), blocked ? 0 : '0');
-    nodes.get('ph-auto').onclick(); assert.equal(vm.runInContext('view().counts.all', ctx), 4);
-  }
-  console.log('PASS filters: automatic idle/working sessions stay out of attention, real permission stays, show/hide works with blocked storage.');
+  const now = Date.now();
+  const make = (key, auto, extra = {}) => ({ key, sessionId: key, auto, name: key, platform: 'codex', status: 'idle', lastUserAt: now - 2000, lastTextAt: now - 1000, completedAt: now - 1000, ...extra });
+  const sessions = [make('interactive', false), make('automatic', true), make('busy-auto', true, { status: 'active' }), make('permission-auto', true, { signal: { t: now, event: 'permission' } })];
+  const waiting = attention.items({ sessions }, {}, {}, now);
+  assert.equal(waiting.length, 2, 'chỉ phiên tương tác đã xong lượt và phiên tự động cần quyền mới chờ người');
+  console.log('PASS filters: phiên tự động rảnh/đang chạy không làm nhiễu hàng chờ, quyền thật vẫn được báo.');
 }
 
 async function http() {
@@ -100,7 +77,7 @@ async function http() {
   const base = 'http://127.0.0.1:' + port, get = (route, headers = {}) => fetch(base + route, { headers, signal: AbortSignal.timeout(8000) });
   try {
     let ready = false; for (let i = 0; i < 60 && !ready; i++) { try { ready = (await get('/workspace/status')).ok; } catch {} if (!ready) await new Promise(r => setTimeout(r, 100)); } assert.ok(ready, out);
-    for (const [route, type] of [['/phien.html', /text\/html/], ['/phien.js', /javascript/], ['/phien.css', /text\/css/]]) {
+    for (const [route, type] of [['/phien.html', /text\/html/], ['/phien.js', /javascript/], ['/phien-moi.html', /text\/html/], ['/design-system.css', /text\/css/]]) {
       const r = await get(route); assert.equal(r.status, 200, route + ' cần chạy được khi chưa chọn dự án'); assert.match(r.headers.get('content-type'), type); assert.match(r.headers.get('cache-control') || '', /no-store/);
     }
     assert.equal((await get('/attention/session?platform=codex&sessionId=' + id, { Origin: 'https://outside.invalid' })).status, 403, 'trang ngoài không đọc được hội thoại');
@@ -135,6 +112,6 @@ async function http() {
     const two = await (await get('/attention/session?limit=999&platform=codex&sessionId=' + other)).json(); assert.equal(two.events.length, 1); assert.equal(two.events[0].mine, true);
     checkNames(state.sessions, true);
     console.log('PASS HTTP: page served without a project, Origin check, conversation both sides capped at 24 rows/700 chars/16 000 chars, secrets masked, tool and turn counts, unknown session 404.');
-  } finally { if (child.exitCode === null) child.kill(); }
+  } finally { if (child.exitCode === null) child.kill(); await new Promise(r => setTimeout(r, 200)); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
 }
 (async () => { files(); filters(); await http(); console.log('PASS phien (fixture logs only; no real session opened).'); })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -177,3 +177,15 @@ Chạy `node tools/verify-phien.cjs` và `node tools/verify-operations.cjs`. Gi�
 ## Khi sửa màu giao diện
 
 Chỉ dùng token của `public/glass.css` (bộ Than ấm). Màu nền tảng là `--claude`/`--codex`; trang không khai báo lại hai biến này, cảnh 3D dùng cùng giá trị (`PCOL`). `verify-home.cjs` chặn gradient, `backdrop-filter` và màu xanh tím cũ trong CSS riêng của trang. Mục "Cần bạn xử lý" nằm dưới mục Phiên trên menu, không thêm lại mục riêng.
+
+
+## Khi sửa Kho Antigravity Cục bộ, Phiên UUID thật & Hội đồng Đàn Ong HITL
+
+Chạy `node <gốc>/tools/verify-council-ui.cjs`, `node <gốc>/tools/verify-home.cjs`, `node <gốc>/tools/verify-phien.cjs`, `node <gốc>/tools/verify-quick-jump.cjs` và `node <gốc>/tools/verify-account-usage.cjs`.
+
+Giữ các bất biến:
+- Không phụ thuộc hay kết nối 9Router (`lib/router-live.js` đã xóa hẳn, `config.json` và `server.js` không mở kết nối `127.0.0.1:20128`, không đọc SQLite 9Router, không còn chữ `9Router` trên giao diện).
+- Không tự tạo dữ liệu mẫu dựng sẵn (`zero fake seeds`): kho `lib/agy-slots.js` khởi tạo rỗng (`slots: []`), `/council/state` khởi tạo `current: null`, trang `/phien.html` không tự tạo phiên chat giả khi mở trang.
+- `lib/agy-slots.js`: mỗi ngăn tài khoản cô lập tại `workspaces/_agy-slots/<slot-id>/home/`; quét CLI sẵn có trên máy (`discoverHostClis`) và kiểm tra xác thực chỉ dùng `fs.existsSync`, không bao giờ mở đọc token/khóa; email trả ra ngoài luôn qua `displayEmail`, không lộ đường dẫn tuyệt đối của máy chủ; chặn dán `sk-...`/`AIza...` vào định danh; mở đăng nhập OAuth dùng `shell: false` và tôn trọng `VP_NO_BROWSER=1` trong kiểm thử.
+- `lib/agy-council.js`: mọi phiên chat tạo mới có UUID v4 thật (`UUID_RE`), mọi nội dung tin nhắn/tiêu đề/ghi chú qua `maskSecrets()` và chặn ghi chú chứa dấu hiệu khóa bí mật; chuyển tài khoản khi chạm trần 5 giờ (`switchSessionSlot`) giữ nguyên UUID phiên; mọi lượt `/council/dispatch` dừng tại `awaiting_hitl` chờ chủ văn phòng quyết định qua `/council/decide`.
+- `public/`: 6 trang (`index`, `hoi-dong`, `taikhoan`, `phien-moi`, `phien`, `projects`) nạp `/design-system.css` và `/ui-shell.js` (`Mèo Cà Vạt`), thuần `createElement`/`textContent` (cấm `innerHTML`/`eval`/tài nguyên mạng ngoài), có `@media (prefers-reduced-motion: reduce)` và thanh `.topbar` có nền che chống đè chữ khi cuộn trên các trang dọc.

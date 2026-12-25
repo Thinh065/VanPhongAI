@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { spawnSync, spawn } = require('node:child_process');
 const { signalFrom, readSignals, withSignal, TAIL_BYTES } = require('../lib/session-signals');
-const { writeSignal } = require('./hook-signal.cjs');
+const { writeSignal, COMPACT_ABOVE } = require('./hook-signal.cjs');
 const { planConfig, updateHome } = require('./setup-signals.cjs');
 const attention = require('../public/session-attention');
 const ROOT = path.resolve(__dirname, '..');
@@ -35,6 +35,13 @@ assert.ok(!withSignal({ ...session, sessionId: id2 }, readSignals(store, now)).s
 // Chỉ đọc đuôi: dòng cũ nằm ngoài giới hạn không được dùng; không dùng message từ file đã bị sửa.
 fs.writeFileSync(file, JSON.stringify(permission) + '\n' + 'x'.repeat(TAIL_BYTES + 10) + '\n' + JSON.stringify({ ...permission, sessionId: id2, message: secret }) + '\n');
 const tail = readSignals(store, now); assert.ok(!tail.has('claude:' + id)); assert.equal(tail.size, 1); assert.ok(!JSON.stringify([...tail.values()]).includes(secret));
+// Tự nén khi file tín hiệu vượt ngưỡng COMPACT_ABOVE: giữ lại đuôi gần nhất, không phình đĩa vô hạn.
+fs.writeFileSync(file, ('x'.repeat(200) + '\n').repeat(Math.ceil((COMPACT_ABOVE + 4096) / 201)) + JSON.stringify({ ...permission, sessionId: id2, t: now - 500 }) + '\n');
+assert.ok(fs.statSync(file).size > COMPACT_ABOVE);
+assert.equal(writeSignal(store, 'claude', payload, now - 100), true);
+assert.ok(fs.statSync(file).size <= TAIL_BYTES + 1024, 'file tín hiệu phải được nén gọn sau khi vượt ngưỡng');
+assert.equal(readSignals(store, now).get('claude:' + id2).t, now - 500, 'giữ nguyên tín hiệu mới trong phần đuôi khi nén');
+assert.equal(readSignals(store, now).get('claude:' + id).t, now - 100, 'ghi được tín hiệu mới ngay lúc nén');
 
 const signaled = { ...session, signal: { event: 'permission', t: now, message: permission.message } };
 const completed = { ...session, key: 'codex:' + id2, sessionId: id2, platform: 'codex', signal: { event: 'completed', t: now, message: 'Xong lượt.' } };

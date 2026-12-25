@@ -190,6 +190,7 @@ function walk(dir, out) {
 const notStaff = new Set();
 function discover() {
   const t = now();
+  if (notStaff.size > 5000) notStaff.clear();
   if (CFG.sourceMode === "project") { const found = projectSources.codexEntries(CFG, PROJECTS); scopedCodex = found.entries; sourceNotes = found.notes; }
   // Claude Code: ~/.claude/projects/<thư mục dự án>/<mã phiên>.jsonl
   const pdir = path.join(CFG.claudeDir, "projects");
@@ -293,6 +294,7 @@ function ownerSays(a, t, txt) {
 // Trao đổi gần nhất của một phiên cho trang Phiên: tin bạn gửi và tin phiên trả, đã che khóa, tối đa 24 dòng × 700 ký tự.
 function remember(a, t, mine, txt) { if (!a.talk) return; a.talk.push({ t, mine, text: clip(mask(txt), 700) }); if (a.talk.length > 24) a.talk.splice(0, a.talk.length - 24); }
 function keep7(arr) { const cut = now() - 7 * 86400000; while (arr.length && arr[0].t < cut) arr.shift(); }
+function keepTools(arr) { const cut = now() - 25 * 3600000; while (arr.length && arr[0].t < cut) arr.shift(); if (arr.length > 4000) arr.splice(0, arr.length - 4000); }
 
 // ---------- đọc nhật ký Claude Code ----------
 function parseClaude(a, line) {
@@ -322,7 +324,7 @@ function parseClaude(a, line) {
   if (j.type === "user") {
     const content = msg.content;
     if (Array.isArray(content)) for (const x of content) if (x && x.type === "tool_result") {
-      a.tools.push({ t, err: !!x.is_error }); if (a.tools.length > 5000) a.tools.splice(0, 1000);
+      a.tools.push({ t, err: !!x.is_error }); keepTools(a.tools);
       if (a.pendingAsk && x.tool_use_id === a.pendingAsk.id) a.pendingAsk = null; // bạn đã trả lời hộp hỏi
     }
     const txt = textOfContent(content);
@@ -362,7 +364,7 @@ function parseCodex(a, line) {
   }
   if (j.type === "response_item" && p.type === "function_call_output") {
     const out = typeof p.output === "string" ? p.output : JSON.stringify(p.output || "");
-    a.tools.push({ t, err: /exit code:?\s*[1-9]|"exit_code":\s*[1-9]/i.test(out.slice(0, 400)) }); if (a.tools.length > 5000) a.tools.splice(0, 1000);
+    a.tools.push({ t, err: /exit code:?\s*[1-9]|"exit_code":\s*[1-9]/i.test(out.slice(0, 400)) }); keepTools(a.tools);
   }
   if (j.type === "event_msg") {
     if (p.type === "task_started") a.working = true;
@@ -472,6 +474,8 @@ function readTasks() {
     return (cache[pkg].viec || []).find((v) => v.id === id);
   };
   const mtimeOf = (t) => { let m = 0; for (const x of t.items) { const st = safeStat(path.join(DATA, "goi", x.split(":")[0], "viec.json")); if (st) m = Math.max(m, st.mtimeMs); } return m || now(); };
+  let seenDirty = false;
+  const activeItemKeys = new Set();
   tasks = defs.map((t) => {
     const its = t.items.map((x) => { const [p, id] = x.split(":"); return { id, pkg: p, v: item(p, id) }; });
     let state = "todo", lanSua = 0;
@@ -485,14 +489,19 @@ function readTasks() {
     let changedAt = 0;
     for (const x of its) {
       const k = t.n + ":" + x.pkg + ":" + x.id, sg = JSON.stringify(x.v || null), old = itemSeen.get(k);
-      if (!old) itemSeen.set(k, { sg, at: mtimeOf(t) }); else if (old.sg !== sg) itemSeen.set(k, { sg, at: now() });
+      activeItemKeys.add(k);
+      if (!old) { itemSeen.set(k, { sg, at: mtimeOf(t) }); seenDirty = true; }
+      else if (old.sg !== sg) { itemSeen.set(k, { sg, at: now() }); seenDirty = true; }
       changedAt = Math.max(changedAt, itemSeen.get(k).at);
     }
     const holder = agentFromLabel((d.dang_lam.find((v) => v.thu_tu === t.n) || {}).chu);
     return { n: t.n, name: t.name, pkgs: [...new Set(its.map((x) => x.pkg))], state, lanSua, parts: its.map((x) => ({ id: x.id, dat: !!(x.v && x.v.dat) })),
       evidence: clip(mask(String((its.find((x) => x.v && x.v.bang_chung) || {}).v?.bang_chung || "")), 160), openId: open ? open.id : null, holderKey: holder, note: clip(mask(gc.split(" | ").pop()), 240), changedAt };
   });
-  try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(SEEN_FILE, JSON.stringify(Object.fromEntries(itemSeen))); } catch {}
+  if (itemSeen.size > 500) {
+    for (const k of itemSeen.keys()) { if (!activeItemKeys.has(k)) { itemSeen.delete(k); seenDirty = true; if (itemSeen.size <= 400) break; } }
+  }
+  if (seenDirty) { try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(SEEN_FILE, JSON.stringify(Object.fromEntries(itemSeen))); } catch {} }
 }
 
 // ---------- máy: ổ đĩa + dịch vụ Docker (tùy chọn) ----------
@@ -693,7 +702,7 @@ function snapshot() {
   for (const a of out) if (a.flag === "blocked" && !a.archived) alerts.push({ level: "bad", text: a.harness ? `${a.name} cần người duyệt lại` : `${a.name} đang bị chặn` });
   if (sys.cFreeGB != null && sys.cFreeGB < 15) alerts.push({ level: "bad", text: `Ổ ${sys.diskLabel} chỉ còn ${sys.cFreeGB} GB` });
   const bad = sys.containers.filter((c) => !c.retired && (c.state !== "running" || /unhealthy|Restarting/i.test(c.status)));
-  for (const c of sys.containers) { if (bad.includes(c)) badSince[c.name] = badSince[c.name] || t; else delete badSince[c.name]; }
+  const badNames = new Set(bad.map((c) => c.name)); for (const c of bad) badSince[c.name] = badSince[c.name] || t; for (const k of Object.keys(badSince)) if (!badNames.has(k)) delete badSince[k];
   const longBad = bad.filter((c) => t - badSince[c.name] >= 180000);
   if (longBad.length) alerts.push({ level: "bad", text: `DEV: ${longBad.map((c) => c.name).join(", ")} không khỏe hơn 3 phút` });
   const team = Array.from({ length: 180 }, (_, i) => { const m = nowMin - 179 + i; let c = 0, cx = 0, cl = 0; const seenG = new Set(); for (const a of agents) if (!a.ceo && a.mins.has(m) && !seenG.has(R(a.key))) { seenG.add(R(a.key)); c++; if (a.platform === "codex") cx++; else cl++; } return { t: m * 60000, n: c, codex: cx, claude: cl }; });
@@ -727,12 +736,15 @@ function snapshot() {
 readLive(); discover();
 setInterval(() => { try { readLive(); } catch {} }, 3000);
 setInterval(() => { try { discover(); } catch (e) { console.error("discover:", e.message); } }, 5000);
-function tick() { for (const a of agents) { try { pollAgent(a); } catch {} } try { readDev(); } catch {} }
-tick(); readTasks(); readSys(); readCanAnh();
+function tick() { for (const a of agents) { try { pollAgent(a); } catch {} } if (CFG.sourceMode !== "machine") { try { readDev(); } catch {} } }
+tick();
 setInterval(tick, 1000);
-setInterval(() => { try { readTasks(); } catch {} try { readCanAnh(); } catch {} }, 1000);
-setInterval(readSys, 15000);
-perf.scanAll(agents.filter((a) => !a.ceo)); setInterval(() => perf.scanAll(agents.filter((a) => !a.ceo)), 3000);
+if (CFG.sourceMode !== "machine") {
+  readTasks(); readSys(); readCanAnh();
+  setInterval(() => { try { readTasks(); } catch {} try { readCanAnh(); } catch {} }, 1000);
+  setInterval(readSys, 15000);
+  perf.scanAll(agents.filter((a) => !a.ceo)); setInterval(() => perf.scanAll(agents.filter((a) => !a.ceo)), 3000);
+}
 
 // hòm thư, tổng quan, sổ sách: tính lại vài giây/lần, file chỉ đọc lại khi đổi
 let hopthuCache = { at: 0, data: null };

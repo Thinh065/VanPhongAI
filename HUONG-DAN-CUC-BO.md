@@ -411,3 +411,73 @@ Văn phòng 3D (`index.html`): ngoài nhân viên của dự án đang chọn, c
 Sửa tràn ngang ở 375px: bảng token trang Tài khoản AI tự cuộn trong thẻ, hàng tab trang Phiên không vượt bề rộng màn hình.
 
 Văn phòng 3D và Bảng điều hành thôi dựa vào sổ điều phối cho số đầu trang (sổ chỉ có dữ liệu khi agent tự chạy `vp`, hiện chỉ dự án van-phong-ai dặn): bốn ô là Đang làm, Rảnh, Token hôm nay (mọi tài khoản, cùng cách tính với Tổng quan), Dự án đang chạy; ô "Phiên chờ bạn" đọc đúng số trên mục Phiên và bấm được sang trang Phiên; chi phí ghi rõ "ước tính · dự án này". Thẻ nhân viên bỏ ô nhắn tin (tin vào hòm thư mà agent không đọc thì không ai nhận), thay bằng link "Mở ở trang Phiên →" (thợ harness: "Xem ở trang Harness →"); `chat-ui.js` không còn được nạp. Phiên tự động của dự án khác không vào văn phòng; nhãn phòng DEV ẩn khi dự án chưa từng dùng lượt DEV.
+
+
+## 06/11/2026 — Nâng cấp giao diện Impeccable 2.0 (Obsidian / Than ấm / Cobalt)
+
+Nâng cấp hệ thống thiết kế giao diện (`public/glass.css`, `workspace-ui.js`, `home.html`, `home.css`, `phien.css`, `session-rail.css`, `operations.css`, `index.html`, `2d.html`, `board.html`, `hieusuat.html`) theo bộ quy chuẩn **Impeccable** (`.claude/skills/impeccable`) và bản mẫu đã được chủ duyệt:
+
+1. **Ba bảng màu tương phản cao (WCAG AA ≥ 4.5:1)**:
+   - Mặc định **Obsidian** (Đá đen & Hổ phách): nền sâu `#0b0c0e`, bề mặt `#121418 / #171a20 / #1e222a`, chữ `#f3f4f6 / #a1a8b5 / #8e96a6` (mọi màu phụ đều đạt tương phản ≥ 4.5:1).
+   - **Than ấm (`titanium`)** và **Cobalt (`cobalt`)**: chuyển đổi trực tiếp qua nút đổi bảng màu (`#ws-theme-toggle`) trên thanh điều hướng trên cùng, tự lưu vào `localStorage` (`vp-theme`).
+2. **Chống tràn chữ trên nút (Button Overflow Defense)**:
+   - Tất cả nút và nhãn tương tác (`.btn-primary`, `.btn-soft`, `.ghost-link`, `.vp-chip`, `.ws-link`, `.ws-leave`, `.ph-tab`, `.ph-acc`, `.ops-actions button`) đều có `flex-shrink: 0; white-space: nowrap; line-height: 1.25` và tự xuống hàng (`flex-wrap: wrap`) khi khung hẹp, triệt tiêu hoàn toàn lỗi chữ tràn hoặc gãy dòng xấu trong nút.
+3. **Bố cục phẳng sắc nét & loại bỏ các mẫu nhiễu (Impeccable Anti-Patterns)**:
+   - Trang Tổng quan (`home.html`, `home.css`) nâng cấp khối đầu thành **Command Deck** tích hợp lối tắt mở nhanh Văn phòng 3D (`/index.html`), Sơ đồ 2D (`/2d.html`) và Giao việc mới (`/harness.html`); các dòng trong hàng chờ, làn công việc, hạn mức và hoạt động phân tách bằng đường kẻ `1px solid var(--edge-soft)` có khoảng đệm thoáng, không lồng thẻ trong thẻ (`nested-cards`).
+   - Văn phòng 3D (`index.html`) và Sơ đồ 2D (`2d.html`) có nút chuyển qua lại trực tiếp trên thanh đầu trang.
+   - Gỡ bỏ hoàn toàn các hiệu ứng nhấp nháy vô tận gây xao nhãng (`pulsing-dot`), băng chữ chạy tự động (`marquee`), dải vạch chéo (`repeating-stripes-gradient`), vạch viền lệch (`side-tab`) và các khung thiếu khoảng đệm (`cramped-padding`).
+4. **Kiểm chứng**:
+   - Công cụ quét `.claude/skills/impeccable/scripts/impeccable.cmd detect --json` trên toàn bộ 11 trang đang dùng (`home`, `phien`, `harness`, `taikhoan`, `index`, `2d`, `board`, `tinnhan`, `hieusuat`, `projects`, `attention`) đạt **0 lỗi, 0 cảnh báo (`[]`)**.
+
+
+## 07/11/2026 — Thanh đa hạn mức 9Router trên Tài khoản AI & chống phình bộ nhớ/ổ đĩa
+
+1. **Thanh đa hạn mức trực tiếp từ 9Router trên `/taikhoan.html`** (`lib/router-live.js`, `lib/account-usage.js`, `server.js`, `public/taikhoan.html`, `public/taikhoan.js`, `public/home.js`):
+   - Hỏi trực tiếp cổng cục bộ `http://127.0.0.1:20128/api/usage/<id>` của 9Router trên máy này, chuẩn hóa các thanh hạn mức giống bảng Quota của 9Router cho Antigravity (`Gemini (5h)`, `Claude & GPT (5h)`, `Gemini 3.1 Flash Image`, `Gemini (Weekly)`, `Claude & GPT (Weekly)`…), Claude Code (`session (5h)`, `weekly (7d)`) và OpenAI Codex (`5h`, `Weekly`), kèm biểu tượng nhà cung cấp, số lượt đặt lại miễn phí, phần trăm còn lại và đồng hồ đếm ngược.
+   - Gộp tài khoản theo `provider + email` để cùng một email dùng trên Antigravity và OpenAI Codex vẫn giữ thẻ riêng của từng nhà cung cấp, còn cùng tài khoản Codex giữa CLI và 9Router gộp chung một thẻ; lượng token chi tiết thu gọn ở chân thẻ (`<details>`).
+   - Khi 9Router bật `Require Login`, trang hiện khung mở khóa (`POST /accounts/router-auth` → `POST http://127.0.0.1:20128/api/auth/login`), chỉ giữ cookie phiên trong RAM tiến trình máy chủ; không đọc cột `data`/`apiKey`/`meta`, không đọc `auth.json` hay `cli-secret`, và không trả `connectionId`, đường dẫn hay email gốc ra trình duyệt.
+2. **Tối ưu & chống phình bộ nhớ RAM / tệp nhật ký trên đĩa**:
+   - `tools/hook-signal.cjs`: tự nén an toàn tệp `workspaces/_signals/claude.jsonl` và `codex.jsonl` (giữ đuôi `TAIL_BYTES` = 1 MB qua tệp tạm `0o600` + `renameSync`) khi vượt 2 MB, tránh phình đĩa vô hạn sau hàng chục nghìn lần gọi công cụ Claude Code.
+   - `server.js`: lưu đệm `visits.jsonl` trong RAM theo `mtimeMs:size` (bỏ đọc & phân tích toàn bộ tệp hai lần liên tiếp mỗi nhịp `/workspace/status`), tự gọn `visits.jsonl` giữ 200 dòng mới nhất khi vượt 256 KB, và cắt gọn `office.log` / `office-error.log` giữ 512 KB cuối khi vượt 2 MB trước khi mở tiến trình con.
+   - `lib/perf.js` & `office-server.js`: tự dọn dẹp `usage` định kỳ mỗi 60 giây ngay trong `scanAll()` (không chờ người dùng mở `/perf`), giới hạn `u.ids` (≤ 10 000), `u.files` (≤ 500), `notStaff` (≤ 5 000), `a.tools` (chỉ giữ 25 giờ gần nhất, ≤ 4 000), `itemSeen` (≤ 500, chỉ ghi `.task-seen.json` khi đổi), xóa khóa container cũ khỏi `badSince`; đồng thời tắt quét token 7 ngày thừa trong các tiến trình nền `_toan-may` (`sourceMode === 'machine'`).
+   - `lib/account-usage.js`, `lib/router-live.js`, `lib/codex-live.js`, `lib/harness-staff.js`, `lib/docs.js`, `lib/tongquan.js`, `lib/hopthu.js`, `lib/chat.js`: đặt trần kích thước và tự dọn mục hết hạn cho mọi `Map` đệm trong RAM; `lib/docs.js` chỉ ghi `.noiquy-seen.json` khi nội quy thực sự thay đổi.
+3. **Kiểm chứng**:
+   - Đạt toàn bộ `verify-signals.cjs` (kèm bài thử tự nén file tín hiệu > 2 MB), `verify-auto-profile.cjs`, `verify-account-usage.cjs`, `verify-home.cjs`, `verify-projects.cjs`, `verify-staff-grouping.cjs` và `impeccable detect` (`0` cảnh báo).
+
+
+## 10/12/2026 — Thay mới toàn bộ giao diện Folvra Vellum × React Bits Pro × Mèo Cà Vạt & Hội đồng Antigravity Cục bộ (Không qua 9Router)
+
+1. **Xóa toàn bộ UI cũ trong `public/` & triển khai 6 trang kiến trúc mới (`public/design-system.css`, `ui-shell.js`, `stage-3d.js`)**:
+   - Xóa hẳn toàn bộ tệp giao diện cũ (`glass.css`, `workspace-ui.js`, `home.*`, `agent.*`, `environment.*`, `congviec.html`, `hopthu.html`, `noiquy.html`, `board.html`, `2d.html`, `harness.*`, `attention.*`). Các đường dẫn cũ (`/home.html`, `/harness.html`, `/attention.html`…) được `server.js` chuyển hướng `302` gọn về trang mới tương ứng.
+   - 6 trang sản phẩm mới đồng bộ thế giới giấy ấm **`Folvra Vellum` (`#f2ece1`)** và chế độ tối **`Studio Dark` (`#171716`)** kèm linh vật pixel độc quyền **`Mèo Cà Vạt`** (`28×20` bám mép thẻ + `16×12` huy hiệu hội thoại):
+     - `index.html` (`index.js` + `stage-3d.js`): Sa bàn kiến trúc văn phòng 3D cắt lớp (`Three.js` PBR cục bộ), tiện ích hạn mức `ai-usage-8` 12 cột và thanh `ReactBits Dock` phóng đại theo con trỏ.
+     - `hoi-dong.html` (`hoi-dong.js`): Khung giao việc `prompt-input-7`, sơ đồ **Đàn Ong Thợ Pixel Harness** chở gói Diff về Tổ Đồng Thuận và dừng trước Cổng Chủ Duyệt (`HITL`).
+     - `taikhoan.html` (`taikhoan.js`): Kho tài khoản Antigravity OAuth cục bộ (`1px-gap Bento`, biểu đồ dự báo 7 ngày `dashboard-5`, 4+ thẻ `SpotlightCard × PixelCard` chọn Model & Vai trò độc lập).
+     - `phien-moi.html` (`phien-moi.js`): Màn khởi tạo phiên mới kèm linh vật **Mèo Cà Vạt** bám mép thẻ, chọn đích danh tài khoản (hoặc Hội đồng) và thư mục dự án, bật `Worktree` cô lập.
+     - `phien.html` (`phien.js`): Khung Chat 3 cột đầy đủ hỗ trợ song song phiên Văn phòng AI có UUID v4 thật (`/chat-sessions/*`) và phiên CLI chỉ đọc toàn máy (`/attention/state`, `/attention/session`).
+     - `projects.html` (`projects.js`): Màn chọn và chuyển kho dự án đồng bộ phong cách Folvra Vellum + Mèo Cà Vạt.
+2. **Kho Ngăn Antigravity Cục bộ & Hội đồng HITL (`lib/agy-slots.js`, `lib/agy-council.js`) — Gỡ bỏ hoàn toàn 9Router & dữ liệu mẫu dựng sẵn**:
+   - Đã xóa hoàn toàn `lib/router-live.js`, hồ sơ `http-router` trong `config.json`, kết nối `127.0.0.1:20128` và phần đọc SQLite 9Router trong `lib/account-usage.js`.
+   - Khởi tạo **trống 100%** (`slots: []`, `/council/state` trả `current: null`, trang `/phien.html` không tự tạo phiên chat mẫu): hệ thống chỉ hiện tài khoản khi chủ văn phòng bấm **+ Thêm tài khoản OAuth** hoặc **Quét CLI trên máy** (`POST /agy/slots/discover`), và chỉ mở lượt Hội đồng khi chủ văn phòng trực tiếp phát lệnh.
+   - Mỗi ngăn lưu HOME cô lập tại `workspaces/_agy-slots/<slot-id>/home/` (quyền `0o600`), không đọc nội dung tệp khóa (`auth.json`, `oauth_creds.json`, `.credentials.json`), che toàn bộ email (`displayEmail`) và không trả đường dẫn tuyệt đối ra JSON API.
+   - Mọi phiên tạo từ `/chat-sessions/create` mang UUID v4 thật lưu bền vững tại `workspaces/_sessions/`, hỗ trợ cảnh báo chạm trần 5 giờ và chuyển tiếp tài khoản tức thì (`/chat-sessions/switch-slot`) giữ nguyên ID phiên & nhánh worktree.
+   - Mọi lượt đấu thầu Hội đồng (`/council/dispatch`) luôn dừng ở trạng thái `awaiting_hitl` chờ phán quyết của Chủ văn phòng (`/council/decide`: `approve`, `switch`, `rerun`, `reject`).
+3. **Kiểm chứng**:
+   - Đạt **26/26** bài kiểm thử `tools/verify-*.cjs` (bao gồm bài mới `tools/verify-council-ui.cjs`).
+
+
+## Cập nhật 16/12/2026 — Nâng cấp Bàn làm việc chuẩn Claude Desktop & Thanh bên mở rộng
+
+- **Khung Chat trực tiếp SSE (`lib/live-chat-engine.js`, `/chat-sessions/stream`, `/chat-sessions/abort`)**: Kết nối trực tiếp các CLI cục bộ (`claude`, `codex`, `gemini`) theo luồng SSE, có nút `■ Dừng`, chuyển đổi tài khoản/model tại chỗ, chế độ quyền (`ask` Hỏi trước / `auto` Tự sửa mã / `plan` Lập kế hoạch), đính kèm `@tệp` (lọc qua `lib/project-files.js`), menu lệnh `/` (`/council`, `/browser`, `/diff`, `/files`, `/terminal`, `/clear`), đổi tên, xuất `.md` và xóa phiên.
+- **Trình duyệt tích hợp & Artifact Sandbox (`lib/workbench-tools.js`, `public/browser-pane.js`, `public/markdown-view.js`)**: Chia đôi khung chat mở web cục bộ, quét cổng dev server (`/browser/ports`), chuyển khung `Desktop 100%` / `Tablet 768px` / `Mobile 390px`, và nút **Xem trực tiếp** cho mọi khối mã HTML/SVG trong chat (chạy trong `<iframe sandbox>` cô lập nguồn).
+- **Cột phải 3 tab & Terminal dự án**: `Môi trường` | `Tệp` (xem chỉ-đọc, chặn `.env`/khóa) | `Git Diff` tô màu dòng, kèm ngăn **Terminal dự án** ở đáy khung chat tự bắt liên kết `http://localhost:PORT` để mở 1 chạm sang Trình duyệt tích hợp.
+- **Thanh bên chuẩn Claude Desktop (`lib/workbench-extras.js`, `public/sidebar-hub.js`)**: Bổ sung `Tìm kiếm` (`Ctrl+Shift+F`), `Dự án [Beta]`, `Thư viện` (Artifact & mẫu lệnh), `Tiện ích` (nhận diện Skills/Plugins/MCP cục bộ + công tắc bật/tắt), và nút `Thêm` với popover chứa `Lịch tự động` (`Scheduled`), `Khám phá [Beta]` (`Explore`) và `Tùy chỉnh thanh bên...` (`Edit sidebar...`).
+- **Song ngữ & Lộ trình đóng gói**: Thêm bộ đa ngôn ngữ 0 phụ thuộc `public/i18n.js` (`Tiếng Việt` ↔ `English` trong `Cài đặt chung`) và tài liệu kiến trúc đóng gói phần mềm tại `docs/DONG-GOI-PHAN-MEM.md`.
+- **Kiểm chứng**: Toàn bộ 9 bộ kiểm thử `tools/verify-workbench.cjs`, `verify-home.cjs`, `verify-phien.cjs`, `verify-quick-jump.cjs`, `verify-council-ui.cjs`, `verify-projects.cjs`, `verify-operations.cjs`, `verify-account-usage.cjs`, `verify-harness.cjs` đạt PASS 100%.
+
+
+## Cập nhật 25/12/2026: cảnh 3D trang chủ mới
+
+- `public/stage-3d.js` là gói dựng sẵn từ kho `Thinh065/Thinh065` (thư mục `web/`, chạy `bash web/build-vanphong.sh`). Muốn sửa cảnh thì sửa ở đó rồi gói lại, không sửa tay tệp này.
+- Hình khối và ánh sáng nằm trong `public/vendor/van-phong-3d/`, phục vụ cục bộ, không gọi mạng ngoài. Máy yếu tự dùng ảnh ánh sáng cỡ nhỏ.
+- Căn phòng có khu vườn phía sau, đổi theo hai chế độ sáng và tối; kéo để xoay, cuộn để phóng, bấm đúp để về góc đầu.

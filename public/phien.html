@@ -1,27 +1,1798 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phiên · Văn phòng AI</title>
-<link rel="stylesheet" href="/glass.css"><link rel="stylesheet" href="/phien.css">
-<script src="/session-attention.js" defer></script><script src="/workspace-ui.js" defer></script><script src="/phien.js" defer></script></head>
-<body data-no-rail data-phien-page>
-<main class="ph" id="phien">
- <section class="ph-main" aria-labelledby="ph-title">
-  <header class="ph-head">
-   <h1 id="ph-title">Phiên</h1>
-   <p class="ph-summary" id="ph-summary" role="status">Đang đọc các phiên trên máy…</p>
-  </header>
-  <div class="ph-tools">
-   <div class="ph-tabs" id="ph-tabs" role="group" aria-label="Lọc theo trạng thái"></div>
-   <label class="ph-search"><span class="sr-only">Tìm theo tên phiên, dự án hoặc folder</span><input id="ph-search" type="search" placeholder="Tìm phiên, dự án, folder…" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+<html lang="vi" data-world="folvra">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khung Chat &amp; Phiên thật · Văn phòng AI</title>
+  <link rel="stylesheet" href="/design-system.css">
+  <script src="/session-attention.js" defer></script>
+  <script src="/ui-shell.js" defer></script>
+  <script src="/i18n.js" defer></script>
+  <script src="/markdown-view.js" defer></script>
+  <script src="/browser-pane.js" defer></script>
+  <script src="/sidebar-hub.js" defer></script>
+  <script src="/phien.js" defer></script>
+  <style>
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .chat-workbench {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr) 280px;
+      height: 100vh;
+      width: 100%;
+      background: var(--bg);
+    }
+
+    .cl-sidebar {
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 8px 10px 10px;
+      user-select: none;
+    }
+
+    .cl-winbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 34px;
+      padding: 0 2px;
+      margin-bottom: 6px;
+    }
+
+    .cl-icon-btn {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+      padding: 0;
+      text-decoration: none;
+    }
+
+    .cl-icon-btn:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .cl-icon-btn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .cl-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 7px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+    }
+
+    .cl-mode-pill span {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 22px;
+      border-radius: 5px;
+      color: var(--ink-2);
+    }
+
+    .cl-mode-pill span.on {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .cl-mode-pill svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .cl-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cl-nav-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      text-decoration: none;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 500;
+      position: relative;
+    }
+
+    button.cl-nav-link {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      text-align: left;
+    }
+
+    button.cl-nav-link:hover {
+      background: var(--surface-3);
+    }
+
+    .cl-nav-link[hidden] {
+      display: none;
+    }
+
+    .cl-nav-beta {
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--ink-3, var(--ink-2));
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 14px;
+    }
+
+    #phien-wait-badge {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+    }
+
+    .cl-nav-link:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .cl-nav-link.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+
+    .cl-nav-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .cl-nav-label svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      opacity: 0.85;
+    }
+
+    .cl-filter-box {
+      padding: 8px 0 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cl-search {
+      width: 100%;
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+    }
+
+    .cl-tree {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cl-proj-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .cl-proj-head:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .cl-proj-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .cl-caret {
+      display: inline-block;
+      font-size: 11px;
+      width: 12px;
+      text-align: center;
+      color: var(--ink-3);
+    }
+
+    .cl-sess-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .cl-sess-list[hidden] {
+      display: none;
+    }
+
+    .cl-sess-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      height: 29px;
+      padding: 0 8px 0 16px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      text-align: left;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .cl-sess-item:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .cl-sess-item.current {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+
+    .cl-sess-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cl-sess-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      flex: none;
+    }
+
+    .cl-tree-empty {
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    .cl-add-proj-link {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      text-decoration: none;
+    }
+
+    .cl-add-proj-link:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .cl-user-bar {
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cl-user-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .cl-avatar-cat {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 2px 6px -2px rgba(28, 20, 12, 0.16);
+      flex: none;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cl-user-btn:hover .cl-avatar-cat {
+      transform: translateY(-1px) scale(1.04);
+    }
+
+    .cl-user-name {
+      font-size: 12.2px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .chat-center {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .chat-header {
+      height: 44px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex: none;
+    }
+
+    .chat-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .chat-header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-head-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .chat-stream {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 22px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      width: min(710px, 100%);
+      margin: 0 auto;
+    }
+
+    .user-msg-row {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .user-bubble {
+      max-width: 82%;
+      padding: 9px 14px;
+      border-radius: 14px 14px 4px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-size: 13.5px;
+      line-height: 1.52;
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    /* Lượt phản hồi của AI đã gom gọn chuẩn Claude Code Desktop (1 đầu mục duy nhất mỗi lượt) */
+    .ai-turn {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ai-turn-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ai-turn-who {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .msg-cat-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 2px 6px -2px rgba(28, 20, 12, 0.14);
+      flex: none;
+    }
+
+    .ai-turn-time {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+
+    .ai-turn-body {
+      padding-left: 34px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* Hộp thu gọn các bước suy nghĩ/thao tác trung gian để không lặp 10 dòng đầu mèo */
+    .turn-steps-drawer {
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+
+    .turn-steps-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 11px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .turn-steps-toggle:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .turn-steps-list {
+      padding: 4px 12px 10px 22px;
+      margin: 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      list-style: none;
+      position: relative;
+    }
+
+    .turn-steps-list[hidden] {
+      display: none;
+    }
+
+    .turn-steps-list::before {
+      content: "";
+      position: absolute;
+      left: 13px;
+      top: 10px;
+      bottom: 12px;
+      width: 1px;
+      background: var(--border-strong);
+    }
+
+    .turn-step-item {
+      position: relative;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--ink-2);
+    }
+
+    .turn-step-item::before {
+      content: "";
+      position: absolute;
+      left: -11.5px;
+      top: 7px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--ink-3);
+    }
+
+    .turn-limit-banner {
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--amber-soft);
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .ai-prose-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ai-prose {
+      font-size: 14px;
+      line-height: 1.62;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .ai-bullet-list {
+      margin: 2px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13.5px;
+      line-height: 1.56;
+      color: var(--ink);
+    }
+
+    .ai-disclosure {
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .limit-card {
+      max-width: 520px;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .lim-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .lim-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--ink-2);
+    }
+
+    .lim-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .files-card {
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .fc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 15px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .fc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 15px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    .fc-plus { color: var(--sage); font-weight: 600; }
+    .fc-minus { color: var(--terra); font-weight: 600; margin-left: 5px; }
+
+    .fc-foot {
+      padding: 8px 15px 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+    }
+
+    .steps-card {
+      padding: 11px 15px;
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    .step-row.active {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .step-ico {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      font-size: 12px;
+      line-height: 1;
+      flex: none;
+    }
+
+    .step-ico.done {
+      background: var(--surface-3);
+      color: var(--ink-2);
+    }
+
+    .step-ico.active {
+      border: 1.5px solid var(--ink);
+      color: var(--ink);
+    }
+
+    .step-ico.pending {
+      border: 1.5px dashed var(--ink-3);
+    }
+
+    .chat-composer-wrap {
+      width: min(792px, calc(100% - 28px));
+      margin: 0 auto 12px;
+      flex: none;
+    }
+
+    .composer-slot-host {
+      display: inline-flex;
+      min-width: 0;
+      max-width: 148px;
+      flex: 0 1 auto;
+    }
+
+    .composer-model-host {
+      display: inline-flex;
+      min-width: 0;
+      max-width: 184px;
+      flex: 0 1 auto;
+    }
+
+    .composer-effort-host {
+      display: inline-flex;
+      flex: none;
+    }
+
+    .composer-mode-host {
+      display: inline-flex;
+      flex: none;
+    }
+
+    .chat-composer-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 10px 0 12px;
+      border-radius: 15px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+    }
+
+    .chat-input {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+    }
+
+    .chat-input:focus {
+      outline: none;
+    }
+
+    .chat-meta-foot {
+      margin-top: 6px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-3);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chat-foot-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .env-inspector {
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      padding: 12px 15px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ins-sec {
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ins-sec:last-child {
+      border-bottom: 0;
+    }
+
+    .ins-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .ins-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 25px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    .ctx-pill-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .ctx-mini-track {
+      width: 28px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+    }
+
+    .ctx-mini-track > i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--amber-fill);
+    }
+
+    /* ===== Trình duyệt tích hợp: chia đôi khung chat ===== */
+    .chat-workbench [hidden] {
+      display: none !important;
+    }
+
+    .chat-workbench.with-browser {
+      grid-template-columns: 248px minmax(440px, 1fr) minmax(380px, 42%);
+    }
+
+    .chat-workbench.with-browser .env-inspector {
+      display: none;
+    }
+
+    .chat-workbench.with-browser .composer-toolbar {
+      gap: 3px;
+      padding: 5px 6px 6px;
+    }
+
+    .chat-workbench.with-browser .composer-sep {
+      display: none;
+    }
+
+    .chat-workbench.with-browser .composer-toolbar .vp-gs-composer .vp-gs-trigger {
+      padding: 0 6px;
+      gap: 4px;
+    }
+
+    .chat-workbench.with-browser .composer-slot-host {
+      max-width: 118px;
+    }
+
+    .chat-workbench.with-browser .composer-model-host {
+      min-width: 112px;
+      max-width: 168px;
+    }
+
+    .chat-workbench.with-browser .composer-term-lbl {
+      display: none !important;
+    }
+
+    .chat-workbench.with-browser #btn-toggle-terminal {
+      width: 28px !important;
+      padding: 0 !important;
+      justify-content: center;
+    }
+
+    @media (min-width: 1681px) {
+      .chat-workbench.with-browser {
+        grid-template-columns: 248px minmax(440px, 1fr) minmax(440px, 40%) 268px;
+      }
+      .chat-workbench.with-browser .env-inspector {
+        display: flex;
+      }
+    }
+
+    .artifact-save-bar {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 5;
+      display: flex;
+      gap: 6px;
+    }
+
+    .artifact-save-bar .btn-subtle {
+      height: 28px;
+      padding: 0 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+      background: var(--surface);
+    }
+
+    .browser-pane-host {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+    }
+
+    .browser-pane-host > .browser-pane {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .cl-mode-pill span[role="button"] {
+      cursor: pointer;
+    }
+
+    .cl-mode-pill span[role="button"]:hover {
+      color: var(--ink);
+    }
+
+    .btn-subtle[aria-pressed="true"] {
+      background: var(--surface-3);
+      color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    html[data-world="claude-dark"] .btn-subtle[aria-pressed="true"] {
+      background: var(--terra-soft);
+      color: #f4a489;
+      box-shadow: inset 0 0 0 1px rgba(217, 119, 87, 0.38);
+    }
+
+    .btn-subtle.is-danger-armed {
+      color: var(--terra);
+      box-shadow: inset 0 0 0 1px var(--terra);
+    }
+
+    .chat-title-edit {
+      height: 28px;
+      min-width: 220px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    /* ===== Thanh soạn tin: chip tệp, menu lệnh, điều khiển gọn ===== */
+    .chat-composer-wrap {
+      position: relative;
+    }
+
+    .composer-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 2px 7px;
+    }
+
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      height: 24px;
+      padding: 0 4px 0 9px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .file-chip > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-chip-x {
+      width: 18px;
+      height: 18px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .file-chip-x:hover {
+      background: var(--terra-soft);
+      color: var(--terra);
+    }
+
+    .slash-menu,
+    .file-picker {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 6px);
+      z-index: 30;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      padding: 5px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .slash-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .slash-item .slash-name {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--ink);
+      flex: none;
+    }
+
+    .slash-item .slash-hint {
+      font-family: var(--font-mono);
+      color: var(--ink-3);
+      flex: none;
+    }
+
+    .slash-item .slash-desc {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .slash-item:hover,
+    .slash-item.active {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .fp-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 3px 6px;
+    }
+
+    .fp-path {
+      flex: 1;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .fp-filter {
+      width: 140px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+    }
+
+    .composer-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .ctrl-pill-select {
+      height: 24px;
+      max-width: 190px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .ctrl-pill-select:hover {
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .ctrl-pill-select:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .ctrl-pill-btn {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .ctrl-pill-btn:hover,
+    .ctrl-pill-btn[aria-pressed="true"] {
+      color: var(--ink);
+      background: var(--surface-3);
+    }
+
+    #btn-send-chat.btn-stop-stream {
+      width: auto;
+      padding: 0 11px;
+      background: var(--terra-soft);
+      color: var(--terra);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    #btn-send-chat .send-ico {
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .stream-cursor {
+      display: inline-block;
+      margin-left: 1px;
+      color: var(--ink-3);
+      animation: vp-cursor-blink 1s steps(2, start) infinite;
+    }
+
+    @keyframes vp-cursor-blink {
+      to { visibility: hidden; }
+    }
+
+    .user-attach-line {
+      margin-top: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+
+    .turn-error-banner {
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--terra-soft);
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    /* ===== Cột phải 3 tab ===== */
+    .ins-tabs {
+      display: flex;
+      gap: 3px;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      flex: none;
+    }
+
+    .ins-tab {
+      flex: 1;
+      height: 24px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .ins-tab:hover {
+      color: var(--ink);
+    }
+
+    .ins-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .ins-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .ins-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .ins-bar .fp-path {
+      flex: 1;
+    }
+
+    .tree-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 26px;
+      padding: 0 4px 0 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    .tree-row:hover {
+      background: var(--surface-3);
+      color: var(--ink);
+    }
+
+    .tree-row-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-family: var(--font-sans);
+      font-size: inherit;
+      text-align: left;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    .tree-row-main .tr-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tree-row-main .tr-size {
+      margin-left: auto;
+      flex: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+
+    .tree-row-act {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ink-3);
+      font-family: var(--font-mono);
+      cursor: pointer;
+      flex: none;
+    }
+
+    .tree-row-act:hover {
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .diff-file-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: inset 0 0 0 1px var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .diff-file-card .df-path {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .diff-pre {
+      margin: 0;
+      padding: 6px 0;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      overflow: auto;
+      max-height: 52vh;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    .diff-pre > div {
+      padding: 0 8px;
+      white-space: pre;
+      min-width: max-content;
+    }
+
+    .diff-line-add { background: var(--sage-soft); color: var(--sage); }
+    .diff-line-del { background: var(--terra-soft); color: var(--terra); }
+    .diff-line-hunk { color: var(--ink-3); background: var(--surface-3); }
+
+    /* ===== Terminal dự án ở đáy khung chat ===== */
+    .term-drawer {
+      flex: none;
+      width: min(792px, calc(100% - 28px));
+      margin: 0 auto 8px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .term-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .term-head .term-title {
+      font-weight: 600;
+      color: var(--ink);
+      margin-right: auto;
+    }
+
+    .term-out {
+      margin: 0;
+      padding: 8px 12px;
+      height: 170px;
+      overflow: auto;
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .term-form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .term-prompt {
+      font-family: var(--font-mono);
+      color: var(--ink-3);
+    }
+
+    .term-input {
+      flex: 1;
+      min-width: 0;
+      height: 26px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .term-input:focus {
+      outline: none;
+      border-color: var(--border-strong);
+    }
+
+    /* ===== Hộp xem tệp chỉ-đọc ===== */
+    .file-view-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: grid;
+      place-items: center;
+      background: rgba(10, 8, 5, 0.45);
+    }
+
+    .file-view-modal {
+      width: min(820px, calc(100vw - 40px));
+      max-height: calc(100vh - 60px);
+      display: flex;
+      flex-direction: column;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .file-view-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    .file-view-pre {
+      margin: 0;
+      padding: 10px 14px;
+      overflow: auto;
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 1120px) {
+      .chat-workbench {
+        grid-template-columns: 232px minmax(0, 1fr);
+      }
+      .chat-workbench.with-browser {
+        grid-template-columns: 232px minmax(0, 1fr) minmax(300px, 48%);
+      }
+      .env-inspector {
+        display: none;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .chat-workbench,
+      .chat-workbench.with-browser {
+        grid-template-columns: 1fr;
+      }
+      .cl-sidebar {
+        display: none;
+      }
+      .chat-workbench.with-browser .browser-pane-host {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body data-no-rail>
+  <div class="chat-workbench">
+    <aside class="cl-sidebar" aria-label="Danh sách dự án đã thêm và phiên">
+      <div class="cl-winbar">
+        <a class="cl-icon-btn" href="/index.html" aria-label="Về Không gian 3D">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </a>
+        <div class="cl-mode-pill">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span class="on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </span>
+          <span id="pill-browser" role="button" tabindex="0" title="Bật/tắt Trình duyệt tích hợp" aria-label="Trình duyệt tích hợp">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg>
+          </span>
+        </div>
+      </div>
+
+      <nav class="cl-nav" aria-label="Điều hướng phiên">
+        <a id="nav-new" class="cl-nav-link" href="/phien-moi.html">
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span data-i18n="nav.new">Tạo mới</span>
+          </span>
+        </a>
+        <button id="nav-search" type="button" class="cl-nav-link" data-sb-key="search" title="Tìm kiếm (Ctrl+Shift+F)">
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span data-i18n="nav.search">Tìm kiếm</span>
+          </span>
+          <span id="phien-wait-badge" class="pill-badge" hidden></span>
+        </button>
+        <button id="nav-projects" type="button" class="cl-nav-link" data-sb-key="projects">
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span data-i18n="nav.projects">Dự án</span>
+            <span class="cl-nav-beta">Beta</span>
+          </span>
+        </button>
+        <button id="nav-library" type="button" class="cl-nav-link" data-sb-key="library">
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9.5" y="4" width="4" height="16" rx="1"/><path d="M16 6.5l3.6-1 3 13.4-3.6 1z"/></svg>
+            <span data-i18n="nav.library">Thư viện</span>
+          </span>
+        </button>
+        <button id="nav-plugins" type="button" class="cl-nav-link" data-sb-key="plugins">
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/></svg>
+            <span data-i18n="nav.plugins">Tiện ích</span>
+          </span>
+        </button>
+        <button id="nav-scheduled" type="button" class="cl-nav-link" data-sb-key="scheduled" hidden>
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            <span data-i18n="nav.scheduled">Lịch tự động</span>
+          </span>
+        </button>
+        <button id="nav-explore" type="button" class="cl-nav-link" data-sb-key="explore" hidden>
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5"/></svg>
+            <span data-i18n="nav.explore">Khám phá</span>
+            <span class="cl-nav-beta">Beta</span>
+          </span>
+        </button>
+        <button id="nav-more" type="button" class="cl-nav-link" aria-haspopup="menu" aria-expanded="false">
+          <span class="cl-nav-label">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+            <span data-i18n="nav.more">Thêm</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="cl-filter-box">
+        <input id="session-search" class="cl-search" type="search" placeholder="Tìm phiên trong dự án đã thêm..." data-i18n-placeholder="sidebar.search" aria-label="Tìm kiếm phiên">
+      </div>
+
+      <div id="session-tree" class="cl-tree"></div>
+
+      <button id="btn-open-folder-picker" type="button" class="cl-add-proj-link" title="Chọn, ghim hoặc gỡ thư mục dự án ngay tại đây">
+        <span data-i18n="sidebar.addFolder">+ Chọn thư mục dự án trên máy</span>
+        <span aria-hidden="true">⌄</span>
+      </button>
+
+      <div class="cl-user-bar">
+        <button id="btn-owner-hub" type="button" class="cl-user-btn" title="Mở Cài đặt Chủ VP, Không gian 3D, Hội đồng & Kho Antigravity">
+          <canvas class="cl-avatar-cat" data-tie-cat="mini" aria-hidden="true"></canvas>
+          <span class="cl-user-name">Mèo Cà Vạt · Chủ VP</span>
+        </button>
+        <button id="ph-auto" type="button" class="btn-subtle" aria-pressed="true" style="height:24px;padding:0 7px;">Tự động</button>
+      </div>
+    </aside>
+
+    <main class="chat-center">
+      <header class="chat-header">
+        <div class="chat-title-wrap">
+          <h1 id="chat-session-title">Chưa chọn phiên hội thoại</h1>
+          <span id="chat-session-id" class="tag neutral mono">Sẵn sàng</span>
+        </div>
+        <div class="chat-head-tools">
+          <button id="btn-rename-session" type="button" class="btn-subtle" hidden title="Đổi tên phiên (hoặc bấm đúp vào tiêu đề)">Đổi tên</button>
+          <button id="btn-export-session" type="button" class="btn-subtle" hidden title="Xuất cuộc hội thoại ra tệp Markdown">Xuất .md</button>
+          <button id="btn-delete-session" type="button" class="btn-subtle" hidden title="Xóa phiên hội thoại này">Xóa phiên</button>
+          <button id="btn-toggle-browser" type="button" class="btn-subtle" aria-pressed="false" title="Bật/tắt Trình duyệt tích hợp song song với khung chat" data-i18n="browser.title">Trình duyệt tích hợp</button>
+          <button id="btn-open-native" type="button" class="btn-subtle" hidden>Mở cửa sổ CLI</button>
+          <div class="theme-toggle" style="height:30px;box-shadow:none;border:1px solid var(--border);" role="group" aria-label="Chế độ màu">
+            <button type="button" class="world-btn active" style="height:22px;padding:0 8px;" data-set-world="folvra">Folvra</button>
+            <button type="button" class="world-btn" style="height:22px;padding:0 8px;" data-set-world="claude-dark">Studio Dark</button>
+          </div>
+        </div>
+      </header>
+
+      <section id="chat-stream" class="chat-stream" aria-label="Lịch sử hội thoại phiên hiện tại"></section>
+
+      <section id="terminal-drawer" class="term-drawer" aria-label="Terminal dự án" hidden>
+        <div class="term-head">
+          <span id="term-title" class="term-title">Terminal dự án</span>
+          <button type="button" class="btn-subtle term-quick" data-cmd="git status" style="height:22px;padding:0 7px;">git status</button>
+          <button type="button" class="btn-subtle term-quick" data-cmd="git log -n 5 --oneline" style="height:22px;padding:0 7px;">git log</button>
+          <button type="button" class="btn-subtle term-quick" data-cmd="npm run dev" style="height:22px;padding:0 7px;">npm run dev</button>
+          <button id="term-open-browser" type="button" class="btn-primary" hidden style="height:22px;padding:0 9px;font-size:12px;">Mở trong Trình duyệt</button>
+          <button id="term-stop" type="button" class="btn-subtle" hidden style="height:22px;padding:0 7px;">■ Dừng</button>
+          <button id="term-clear" type="button" class="btn-subtle" style="height:22px;padding:0 7px;" data-i18n="term.clear">Xóa</button>
+          <button id="term-close" type="button" class="cl-icon-btn" aria-label="Đóng Terminal" style="width:22px;height:22px;">×</button>
+        </div>
+        <pre id="term-out" class="term-out" aria-live="polite"></pre>
+        <form id="term-form" class="term-form">
+          <span class="term-prompt">$</span>
+          <input id="term-input" class="term-input" type="text" autocomplete="off" spellcheck="false" placeholder="Nhập lệnh chạy trong thư mục dự án..." data-i18n-placeholder="term.placeholder" aria-label="Lệnh Terminal">
+          <button id="term-run" type="submit" class="btn-subtle" style="height:24px;padding:0 9px;" data-i18n="term.run">Chạy</button>
+        </form>
+      </section>
+
+      <footer id="chat-composer-wrap" class="chat-composer-wrap">
+        <div id="slash-menu" class="slash-menu" role="listbox" aria-label="Lệnh nhanh" hidden></div>
+        <div id="file-picker" class="file-picker" aria-label="Chọn tệp đính kèm" hidden></div>
+        <div id="composer-file-chips" class="composer-chips" aria-label="Tệp đính kèm" hidden></div>
+        <div class="chat-composer-card rb-spotlight">
+          <div class="composer-input-row">
+            <button id="btn-attach-file" type="button" class="cl-icon-btn" title="Đính kèm tệp dự án (@tệp)" data-i18n-title="chat.attach" aria-label="Đính kèm tệp dự án">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <input id="chat-message-input" class="chat-input" type="text" autocomplete="off" placeholder="Nhắn cho trợ lý… (gõ / để xem lệnh, @ để đính kèm tệp)" data-i18n-placeholder="chat.placeholder" aria-label="Nhập tin nhắn trong phiên">
+            <button id="btn-send-chat" type="button" class="composer-send-btn" aria-label="Gửi tin nhắn">
+              <span class="send-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></span>
+              <span class="stop-lbl" hidden>■ Dừng</span>
+            </button>
+          </div>
+          <div class="composer-toolbar">
+            <div class="composer-toolbar-left">
+              <button id="btn-composer-folder" type="button" class="composer-folder-btn" title="Chọn thư mục cho phiên mới" aria-label="Chọn thư mục dự án cho phiên mới">
+                <span class="vp-folder-ico" aria-hidden="true"></span>
+                <span id="composer-folder-name" class="composer-folder-name">Chọn thư mục</span>
+                <span class="vp-gs-chev" aria-hidden="true"></span>
+              </button>
+              <span class="composer-sep" aria-hidden="true"></span>
+              <span class="composer-slot-host">
+                <select id="composer-slot-select" class="ctrl-pill-select" title="Chọn tài khoản AI thực thi" aria-label="Tài khoản AI"></select>
+              </span>
+              <span class="composer-model-host">
+                <select id="composer-model-select" class="ctrl-pill-select" title="Chọn Model của tài khoản đang chọn" aria-label="Model thực thi"></select>
+              </span>
+              <span class="composer-effort-host">
+                <select id="composer-effort-select" class="ctrl-pill-select" title="Mức suy luận (Reasoning Effort)" aria-label="Reasoning Effort">
+                  <option value="Low" data-title="Low" data-sub="Fast &amp; concise answers" data-dot="sage" data-tag="Low" data-tag-tone="sage">Low</option>
+                  <option value="Medium" data-title="Medium" data-sub="Balanced speed &amp; depth" data-dot="neutral" data-tag="Med" data-tag-tone="neutral">Medium</option>
+                  <option value="High" data-title="High" data-sub="Deep multi-step reasoning" data-dot="amber" data-tag="High" data-tag-tone="amber">High</option>
+                  <option value="XHigh" data-title="XHigh" data-sub="Maximum reasoning depth" data-dot="plum" data-tag="Max" data-tag-tone="plum">XHigh</option>
+                </select>
+              </span>
+              <span class="composer-sep" aria-hidden="true"></span>
+              <span class="composer-mode-host">
+                <select id="composer-mode-select" class="ctrl-pill-select" title="Chế độ quyền của trợ lý" aria-label="Chế độ quyền">
+                  <option value="ask" data-i18n="perm.ask" data-sub="Xác nhận chủ trước khi sửa tệp" data-tag="HITL" data-tag-tone="amber" data-dot="amber">Hỏi trước</option>
+                  <option value="auto" data-i18n="perm.edit" data-sub="Thực thi và sửa mã trực tiếp" data-tag="Auto" data-tag-tone="sage" data-dot="sage">Tự sửa mã</option>
+                  <option value="plan" data-i18n="perm.plan" data-sub="Chỉ phân tích, không ghi tệp" data-tag="Read-only" data-tag-tone="plum" data-dot="plum">Lập kế hoạch</option>
+                </select>
+              </span>
+            </div>
+            <div class="composer-toolbar-right">
+              <button id="btn-composer-quota" type="button" class="vp-qring-btn tone-neutral" aria-label="Hạn mức tài khoản (rê chuột để xem 5h và tuần)">
+                <svg class="vp-qring-svg" viewBox="0 0 22 22" aria-hidden="true">
+                  <circle class="vp-qring-track" cx="11" cy="11" r="7.8"/>
+                  <circle class="vp-qring-arc" cx="11" cy="11" r="7.8"/>
+                </svg>
+              </button>
+              <button id="btn-toggle-terminal" type="button" class="composer-term-btn" aria-pressed="false" title="Bật/tắt Terminal dự án">
+                <span class="composer-term-glyph" aria-hidden="true">&gt;_</span>
+                <span class="composer-term-lbl" data-i18n="term.title">Terminal</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="chat-meta-caption">
+          <span id="chat-foot-acc">Chưa chọn phiên</span>
+          <span id="chat-foot-model">—</span>
+        </div>
+      </footer>
+    </main>
+
+    <section id="browser-pane-host" class="browser-pane-host" aria-label="Trình duyệt tích hợp" hidden></section>
+
+    <aside class="env-inspector" aria-label="Thông số môi trường phiên hiện tại">
+      <div class="ins-tabs" role="tablist" aria-label="Cột phải">
+        <button id="ins-tab-env" type="button" class="ins-tab active" role="tab" aria-selected="true" data-tab="env" data-i18n="ins.env">Môi trường</button>
+        <button id="ins-tab-files" type="button" class="ins-tab" role="tab" aria-selected="false" data-tab="files" data-i18n="ins.files">Tệp</button>
+        <button id="ins-tab-diff" type="button" class="ins-tab" role="tab" aria-selected="false" data-tab="diff" data-i18n="ins.git">Git Diff</button>
+      </div>
+
+      <div id="ins-pane-env" class="ins-pane">
+      <div class="ins-sec">
+        <div class="ins-head"><span>Môi trường</span></div>
+        <div class="ins-row">
+          <span>Máy tính này</span>
+          <span class="mono">127.0.0.1</span>
+        </div>
+        <div class="ins-row">
+          <span id="ins-slot-name">—</span>
+          <span id="ins-slot-pct" class="tag neutral">—</span>
+        </div>
+        <div class="ins-row">
+          <span id="ins-project-name" class="ins-folder-link" role="button" tabindex="0" title="Bấm để chọn thư mục khác trên máy">—</span>
+        </div>
+        <div class="ins-row">
+          <span id="ins-branch-name" class="mono">main</span>
+        </div>
+        <div class="ins-row">
+          <span>Hướng dẫn (AGENTS.md)</span>
+        </div>
+        <div class="ins-row">
+          <span>Cổng chủ duyệt (HITL)</span>
+          <button id="ins-hitl-switch" type="button" class="rb-switch on" role="switch" aria-checked="true" aria-label="Bật cổng chủ duyệt"></button>
+        </div>
+      </div>
+
+      <div class="ins-sec">
+        <div class="ins-head">
+          <span>Ngữ cảnh ›</span>
+          <span class="ctx-pill-bar"><span id="ins-ctx-pct">0%</span> <span class="ctx-mini-track"><i id="ins-ctx-bar"></i></span></span>
+        </div>
+      </div>
+
+      <div class="ins-sec">
+        <div class="ins-head">
+          <span>Trình kết nối ›</span>
+          <span id="ins-online-slots" style="font-weight:500;color:var(--sage);">0 Acc trực tuyến</span>
+        </div>
+      </div>
+
+      <div class="ins-sec">
+        <div class="ins-head"><span>Kết quả đầu ra</span></div>
+        <div id="ins-outputs-list"></div>
+      </div>
+
+      <div class="ins-sec">
+        <div class="ins-head"><span>Thay đổi</span></div>
+        <div class="ins-row">
+          <span id="ins-diff-totals" class="mono"><span class="fc-plus">+0</span> <span class="fc-minus">-0</span></span>
+          <a id="ins-merge-btn" class="btn-primary" style="height:28px;padding:0 11px;font-size:12px;" href="/hoi-dong.html">Hội đồng ▾</a>
+        </div>
+      </div>
+      </div>
+
+      <div id="ins-pane-files" class="ins-pane" hidden></div>
+      <div id="ins-pane-diff" class="ins-pane" hidden></div>
+    </aside>
   </div>
-  <div class="ph-accounts" id="ph-accounts" role="group" aria-label="Lọc theo tài khoản"></div>
-  <div class="ph-accounts" role="group" aria-label="Lọc phiên tự động"><button type="button" class="ph-acc" id="ph-auto" aria-pressed="true">Hiện phiên tự động</button></div>
-  <p class="ph-other" id="ph-other" hidden></p>
-  <div class="ph-panel">
-   <div class="ph-cols" aria-hidden="true"><span></span><span>Phiên</span><span>Gần nhất</span><span class="r">Hoạt động</span></div>
-   <div class="ph-list" id="phien-list" aria-label="Danh sách phiên"></div>
-  </div>
-  <p class="ph-foot">Web chỉ đọc nhật ký phiên trên máy này. Trả lời và duyệt quyền làm ngay trong phiên.</p>
- </section>
- <aside class="ph-pane" id="ph-pane" aria-label="Chi tiết phiên" hidden></aside>
-</main>
-</body></html>
+</body>
+</html>
