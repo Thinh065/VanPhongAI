@@ -14,7 +14,8 @@ assert.ok(!/https?:\/\//.test(src), 'ui-shell.js không chứa URL ngoài');
 // Chuẩn hóa tiếng Việt không dấu cho hộp tìm nhanh Ctrl+K
 assert.equal(shell.normSearch('Hội Đồng Đàn Ong'), 'hoi dong dan ong');
 assert.equal(shell.normSearch('Tài Khoản Đỏ'), 'tai khoan do');
-assert.equal(shell.PAGES.length, 5, 'hộp tìm nhanh đủ 5 trang hệ thống (không còn projects.html)');
+assert.equal(shell.PAGES.length, 6, 'hộp tìm nhanh đủ 6 trang hệ thống (không còn projects.html)');
+assert.ok(shell.PAGES.some((p) => p.href === '/chi-huy.html'), 'hộp tìm nhanh có Bảng chỉ huy');
 
 // Kiểm tra đối xứng & kích thước ma trận pixel Mèo Cà Vạt (28x20 và 16x12)
 assert.equal(shell.CAT_FULL.length, 20);

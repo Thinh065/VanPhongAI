@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi" data-world="claude-dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bảng chỉ huy · Văn phòng AI</title>
+  <link rel="stylesheet" href="/design-system.css">
+  <link rel="stylesheet" href="/chi-huy.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/ui-shell.js" defer></script>
+  <script src="/session-attention.js" defer></script>
+  <script src="/chi-huy.js" defer></script>
+</head>
+<body class="ch">
+  <div class="ch-canh" id="canh"><canvas id="troi" aria-hidden="true"></canvas><nav id="dan" aria-label="Các phiên AI trên dải ngân hà"></nav></div>
+
+  <header class="ch-dau">
+    <h1>Bảng chỉ huy</h1><span id="kho"></span><span class="ch-noi" id="noi" role="status"><i></i><span>Đang nối</span></span>
+    <nav class="ch-phai" aria-label="Lối tắt"><a href="/index.html">Văn phòng 3D</a><button type="button" id="rong" aria-pressed="false">Toàn màn hình</button><button type="button" id="am" aria-pressed="false">Bật âm báo</button><time id="gio">--:--</time><a class="btn-primary" href="/phien-moi.html">Phiên mới</a></nav>
+  </header>
+
+  <main>
+    <section class="ch-goi rb-spotlight" id="goi" aria-live="polite" hidden></section>
+    <section class="ch-to rb-spotlight" id="to" aria-labelledby="to-ten" hidden><header><h2 id="to-ten"></h2><button class="btn-icon" type="button" id="to-dong" aria-label="Đóng danh sách"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="to-nd"></div></section>
+  </main>
+
+  <div class="ch-vanh" id="vanh"><div class="ch-dia" id="dia" role="tablist" aria-label="Chọn nhóm cần xem"></div><i class="ch-kim" aria-hidden="true"></i><p id="doc-dau">Đang đọc các phiên trên máy…</p><button type="button" id="xem-ds" hidden aria-expanded="false" aria-controls="to">Xem danh sách</button></div>
+</body>
+</html>

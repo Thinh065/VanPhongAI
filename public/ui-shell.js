@@ -8,6 +8,7 @@
   const VALID = ['folvra', 'claude-dark'];
   const PAGES = [
     { href: '/index.html', title: 'Không gian Văn phòng 3D', sub: 'Sa bàn kiến trúc & Dock' },
+    { href: '/chi-huy.html', title: 'Bảng chỉ huy', sub: 'Mọi phiên AI trên máy, việc chờ bạn, việc chạy ngầm' },
     { href: '/hoi-dong.html', title: 'Hội đồng Đàn Ong Pixel', sub: 'Đấu thầu 4 Acc & Cổng HITL' },
     { href: '/taikhoan.html', title: 'Kho Antigravity Cục bộ', sub: 'Ngăn OAuth _agy-slots & Model' },
     { href: '/phien-moi.html', title: 'Tạo phiên mới', sub: 'Chọn tài khoản & Thư mục chạy phiên thật' },

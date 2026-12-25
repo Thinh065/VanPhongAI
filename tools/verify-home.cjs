@@ -17,8 +17,8 @@ fs.mkdirSync(path.join(ROOT, 'work'), { recursive: true });
 const scratch = fs.mkdtempSync(path.join(ROOT, 'work/home-v2-proof-'));
 
 function staticChecks() {
-  const htmlFiles = ['index.html', 'hoi-dong.html', 'taikhoan.html', 'phien-moi.html', 'phien.html'];
-  const jsFiles = ['i18n.js', 'markdown-view.js', 'browser-pane.js', 'sidebar-hub.js', 'ui-shell.js', 'stage-3d.js', 'index.js', 'hoi-dong.js', 'taikhoan.js', 'phien-moi.js', 'phien.js', 'session-attention.js'];
+  const htmlFiles = ['index.html', 'chi-huy.html', 'hoi-dong.html', 'taikhoan.html', 'phien-moi.html', 'phien.html'];
+  const jsFiles = ['i18n.js', 'markdown-view.js', 'browser-pane.js', 'sidebar-hub.js', 'ui-shell.js', 'stage-3d.js', 'index.js', 'hoi-dong.js', 'chi-huy.js', 'ngan-ha.js', 'taikhoan.js', 'phien-moi.js', 'phien.js', 'session-attention.js'];
   const css = read('design-system.css');
 
   // 1. Các trang cũ (kể cả projects.html đã gộp vào khung chat) đã được xóa hoàn toàn khỏi public/
@@ -119,6 +119,10 @@ async function httpChecks() {
     const routes = [
       ['/index.html', /text\/html/],
       ['/hoi-dong.html', /text\/html/],
+      ['/chi-huy.html', /text\/html/],
+      ['/chi-huy.css', /text\/css/],
+      ['/chi-huy.js', /javascript/],
+      ['/ngan-ha.js', /javascript/],
       ['/taikhoan.html', /text\/html/],
       ['/phien-moi.html', /text\/html/],
       ['/phien.html', /text\/html/],

@@ -54,6 +54,7 @@ Xong, máy ghi `config.json` và tạo sổ `data/` từ khung mẫu `mau/`.
 
 | Màn | Có gì |
 |---|---|
+| **Bảng chỉ huy** (`/chi-huy.html`) | Một màn hình cho mọi phiên AI trên máy: đang chạy, dừng giữa chừng, cần bạn, vừa xong, chạy ngầm, sổ việc và hệ thống. Mỗi phiên là một ngôi sao trong dải ngân hà, màu cam khi cần bạn; bấm vào sao để xem chi tiết ngay bên cạnh rồi mở đúng phiên. Xoay vành cung ở đáy để đổi nhóm |
 | **Văn phòng 3D** | 8 phòng: Giám đốc, Quản lý, Điều phối, Kiểm tra & duyệt, Studio Claude, Phòng DEV, Khu Codex, Phòng họp. Robot đi lại, tin bay giữa bàn, họp tự động. Trên cùng có ô **Cần anh** và **Tiền AI hôm nay**, kèm 3 màn hình lớn trên tường |
 | **Bảng điều hành** (màn giữa) | Đang làm / chờ / bị chặn / rảnh. Phòng DEV: ai giữ, bao lâu, dịch vụ khỏe không. Việc ưu tiên, lịch DEV hôm nay, hàng chờ, luồng tin, băng chữ chạy, dải "Cần anh làm", nhịp làm việc 3 giờ |
 | **Công việc & tiến độ** (màn trái) | Việc đang áp dụng theo thứ tự, nhật ký quyết định, tiến độ từng gói (mục "Đang dở"), DEV và việc chờ anh |

@@ -480,3 +480,13 @@ Nâng cấp hệ thống thiết kế giao diện (`public/glass.css`, `workspac
 - `public/stage-3d.js` là gói dựng sẵn từ kho `Thinh065/Thinh065` (thư mục `web/`, chạy `bash web/build-vanphong.sh`). Muốn sửa cảnh thì sửa ở đó rồi gói lại, không sửa tay tệp này.
 - Hình khối và ánh sáng nằm trong `public/vendor/van-phong-3d/`, phục vụ cục bộ, không gọi mạng ngoài. Máy yếu tự dùng ảnh ánh sáng cỡ nhỏ.
 - Căn phòng có khu vườn phía sau, đổi theo hai chế độ sáng và tối; kéo để xoay, cuộn để phóng, bấm đúp để về góc đầu.
+
+## Cập nhật 25/12/2026: Bảng chỉ huy
+
+- Trang `/chi-huy.html` (`public/chi-huy.js`, `chi-huy.css`, `ngan-ha.js`): gom mọi phiên trên máy về một màn hình. Chỉ đọc, không thêm API mới.
+- `gop()` trong `chi-huy.js` là hàm thuần chia phiên vào từng bảng; đổi luật chia thì sửa ở đó và chạy `node tools/verify-chi-huy.cjs`.
+- `ngan-ha.js` vẽ dải ngân hà bằng WebGL2 thuần, không dùng three.js. Mỗi phiên ngồi ở một chỗ cố định trên nhánh (bảng `CHO` trong `chi-huy.js`, 14 chỗ); việc chờ không thuộc phiên nào nằm ở lõi. Chỉ sao cần bạn hoặc dừng giữa chừng có màu cam, còn lại trắng bạc. Tự hạ độ nét khi máy chậm, dừng khi trang bị ẩn, đứng yên khi tắt chuyển động. Không có WebGL thì trang chuyển sang bản danh sách.
+- Nút nằm trên vành cung ở đáy (`VANH`, `xoay()`): bấm, lăn chuột, kéo hoặc phím mũi tên để đổi nhóm, vành nối vòng. Nhóm có sao thì mở ô chi tiết cạnh ngôi sao (`veGoi()`); Bảng việc và Hệ thống mở tấm danh sách (`noiDung()`).
+- `xepGhe()` giữ nguyên thứ tự cho phiên đang hiện. Là hàm thuần, có bài kiểm.
+- Tên phiên và ô chi tiết là HTML thường; `datTen()` đặt chúng cạnh ngôi sao sao cho không đè nhau. Màn hình hẹp hơn 900 px hoặc thấp hơn 620 px dùng bản danh sách dưới dải ngân hà.
+- `/council/state` và `/plugins/list` quét lâu và chặn máy chủ, nên trang đọc danh sách phiên trước, các nguồn này đọc lần lượt sau; kỹ năng 10 phút mới quét lại.
